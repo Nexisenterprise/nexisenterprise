@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nexis Enterprise</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #13131a;
+  --surface2: #1c1c28;
+  --border: #2a2a3d;
+  --accent: #6c63ff;
+  --accent2: #00d4aa;
+  --warn: #ff6b6b;
+  --gold: #ffd166;
+  --text: #e8e8f0;
+  --muted: #888899;
+  --green: #06d6a0;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* ── HEADER ── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+.header-title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header-sub { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+/* Drive status */
+#driveStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  transition: all 0.2s;
+}
+#driveStatus:hover { border-color: var(--accent); color: var(--text); }
+#driveStatus .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); transition: background 0.3s; }
+#driveStatus.connected .dot { background: var(--green); }
+#driveStatus.syncing .dot { background: var(--gold); animation: pulse 1s infinite; }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── SIDEBAR NAV ── */
+.app-layout {
+  display: flex;
+  min-height: calc(100vh - 72px);
+}
+
+.sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px;
+  gap: 4px;
+  position: sticky;
+  top: 72px;
+  height: calc(100vh - 72px);
+  overflow-y: auto;
+}
+
+.nav-group-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 14px 10px 6px;
+  margin-top: 4px;
+}
+.nav-group-label:first-child { padding-top: 4px; }
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px solid transparent;
+  transition: all 0.18s;
+  letter-spacing: 0.2px;
+  position: relative;
+}
+.tab .tab-icon {
+  font-size: 16px;
+  width: 22px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.tab .tab-label { flex: 1; }
+.tab .tab-badge {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  background: var(--warn);
+  color: white;
+  border-radius: 10px;
+  padding: 1px 6px;
+  font-weight: 700;
+  display: none;
+}
+.tab .tab-badge.show { display: block; }
+
+.tab:hover {
+  background: var(--surface2);
+  color: var(--text);
+  border-color: var(--border);
+}
+.tab.active {
+  background: linear-gradient(135deg, rgba(108,99,255,0.18), rgba(0,212,170,0.08));
+  color: var(--accent);
+  border-color: rgba(108,99,255,0.3);
+}
+.tab.active .tab-icon { filter: drop-shadow(0 0 6px rgba(108,99,255,0.6)); }
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── SECTIONS ── */
+.section { display: none; padding: 28px; }
+.section.active { display: block; }
+
+/* Mobile sidebar toggle */
+.sidebar-toggle {
+  display: none;
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 400;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(108,99,255,0.5);
+  align-items: center;
+  justify-content: center;
+}
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  z-index: 300;
+}
+
+@media (max-width: 768px) {
+  .app-layout { display: block; }
+  .sidebar {
+    position: fixed;
+    top: 0; left: -240px;
+    width: 240px;
+    height: 100vh;
+    z-index: 350;
+    transition: left 0.28s cubic-bezier(0.4,0,0.2,1);
+    padding-top: 80px;
+  }
+  .sidebar.open { left: 0; }
+  .sidebar-overlay.open { display: block; }
+  .sidebar-toggle { display: flex; }
+  .section { padding: 16px; }
+  .panel { padding: 16px; }
+}
+@media (max-width: 600px) {
+  .header { padding: 14px 16px; }
+}
+
+/* ── PANELS ── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.panel-title {
+  font-size: 16px;
+  font-weight: 800;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── FORM FIELDS ── */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 11px; font-family: 'Space Mono', monospace; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+input, select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-size: 14px;
+  transition: border-color 0.2s;
+  width: 100%;
+}
+input:focus, select:focus { outline: none; border-color: var(--accent); }
+input::placeholder { color: var(--muted); }
+
+/* ── BUTTONS ── */
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.3px;
+}
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:hover { background: #5a54e8; transform: translateY(-1px); }
+.btn-danger { background: var(--warn); color: white; }
+.btn-danger:hover { background: #e05555; }
+.btn-success { background: var(--green); color: #0a0a0f; }
+.btn-success:hover { background: #05b88a; }
+.btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.btn-gold { background: var(--gold); color: #0a0a0f; }
+.btn-gold:hover { background: #e8bc55; }
+
+/* ── EDIT MODE BANNER ── */
+#editBanner {
+  display: none;
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 18px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: var(--accent2);
+  font-family: 'Space Mono', monospace;
+}
+#editBanner.show { display: flex; align-items: center; gap: 10px; }
+
+/* ── TABLE ── */
+.table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; }
+thead { background: var(--surface2); }
+th {
+  padding: 12px 16px;
+  text-align: left;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+td { padding: 12px 16px; font-size: 14px; border-bottom: 1px solid var(--border); transition: background 0.15s; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--surface2); }
+tbody tr.selected td { background: rgba(108,99,255,0.12) !important; }
+tbody tr.low-stock td:nth-child(2) { color: var(--warn); font-weight: 700; }
+tbody tr.editing-row td { background: rgba(0,212,170,0.07) !important; }
+
+/* action buttons in table */
+.tbl-btn { padding: 5px 12px; font-size: 11px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); cursor: pointer; }
+.tbl-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+.tbl-btn.edit { border-color: var(--accent); color: var(--accent); }
+
+/* ── INFO CARDS ── */
+.info-cards { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.info-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 120px;
+}
+.info-card .label { font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.info-card .value { font-weight: 700; color: var(--accent2); font-size: 16px; }
+
+/* ── PROFIT TOTAL ── */
+.profit-bar {
+  background: linear-gradient(135deg, var(--surface2), #1a2a20);
+  border: 1px solid var(--green);
+  border-radius: 10px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.profit-bar .label { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); }
+.profit-bar .amount { font-size: 26px; font-weight: 800; color: var(--green); font-family: 'Space Mono', monospace; }
+
+/* ── SEARCH ── */
+.search-row { display: flex; gap: 10px; margin-bottom: 16px; }
+.search-row input { flex: 1; }
+
+/* ── TOAST ── */
+#toast {
+  position: fixed;
+  bottom: 28px; right: 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent2);
+  padding: 14px 20px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-family: 'Space Mono', monospace;
+  z-index: 9999;
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.3s;
+  max-width: 320px;
+}
+#toast.show { transform: translateY(0); opacity: 1; }
+#toast.error { border-left-color: var(--warn); }
+#toast.success { border-left-color: var(--green); }
+
+/* ── GOOGLE DRIVE MODAL ── */
+#driveModal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.75);
+  z-index: 500;
+  align-items: center;
+  justify-content: center;
+}
+#driveModal.open { display: flex; }
+.modal-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 480px;
+  width: 90%;
+}
+.modal-box h3 { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+.modal-box p { color: var(--muted); font-size: 13px; margin-bottom: 20px; line-height: 1.6; }
+.modal-box .steps { font-size: 12px; font-family: 'Space Mono', monospace; color: var(--muted); background: var(--surface2); border-radius: 8px; padding: 14px; margin-bottom: 18px; line-height: 2; border: 1px solid var(--border); }
+.modal-close { float: right; background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+
+/* ── BADGE ── */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; font-family: 'Space Mono', monospace; }
+.badge-green { background: rgba(6,214,160,0.15); color: var(--green); }
+.badge-warn { background: rgba(255,107,107,0.15); color: var(--warn); }
+
+/* placeholder */
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <img src="data:image/png;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAE3AdQDASIAAhEBAxEB/8QAHQAAAgEFAQEAAAAAAAAAAAAAAAECBAUGBwgDCf/EAGMQAAEDAwIEAgQHCAkPCQYHAAEAAgMEBREGIQcSMUFRYQgTInEUMlKBkZXSFRYXQlehsdEjJDdicoKSsrMlMzZDU2NzdJOio8HC1PAnVGRlg8PT4fEYNEVWdaRERlWEhZS0/8QAGwEBAAIDAQEAAAAAAAAAAAAAAAEFAgQGAwf/xAA7EQACAQMCAgYHBwMEAwAAAAAAAQIDBBEFMRIhBhNBUWFxFCIygZGh8BUjQrHB0eE0UvEWJDNDU2Jy/9oADAMBAAIRAxEAPwDmz8K/FL8pWsvryp+2j8K3FH8pOsvryp+2sNCAcIDMvwrcUvyk6y+vKn7aY4rcUfyk6y+vKn7aw3ITWQMx/CtxR/KTrL68qftpjitxRx+6TrH68qftrDUBAZmOK3FD8pOsfryp+2n+Fbih+UnWP15U/bWGZQgMz/CrxQ/KRrH68qftqX4VeKH5SNY/XlT9tYZ2THRAZl+FXih+UjWP15U/bTHFXihj90jWP13U/bWGoQMzL8KvFD8pGsfrup+2mOKnFDH7pGsfrup+2sNymEIRmJ4qcUPykax+u6n7abeKnE/8o+sPrup+2sNKAhJmn4VOJ/5R9YfXdT9tA4qcTvyj6w+u6n7aw1vRMIDMDxU4n5/dH1h9d1P20xxU4n5/dH1h9d1P21h6EBmY4p8Tvyjaw+u6n7aBxT4nflG1h9d1P21hrThSQGZDinxN/KNq/wCu6n7af4UuJo3/AAjav+u6n7aw1pwmSFAMx/ClxN/KNq/67qfto/ClxO/KLrD67qftrDm9VMEIDMRxR4m/lF1f9dVP20jxR4m5/dF1f9dVP21iIKCgMvHFLib+UTV/11UfbTHFHiZ+UXV/11UfbWI8u2VJjHHsVjxJAy4cT+JpcAOImr9/+uqj7a9m8SuJ53/CHq/Hj92qj7au3APhjV8SNTupnzOo7TSNElZVBmSPksbnbmP5sZXaej+G/D3SlPGy06Ytz52b/DKqFs85OOvO4Ej3NwFV3mq0LWXDJ8zYp285rODhtvEXiiS0DiDq9znHDQL1UEk+Hx1m+o6D0idN6al1DfNSazpLcwMJmN/lcBzkBuwkz1I7LtZ1NbpYnQyUFI6Nw5S31LcY+ha39LGdn4B7407AOpgB4fs8a0qOuQrVVCK3PWVu4xOMjxQ4mAkfhD1cN/8A9aqPtpfhR4l/lE1d9dVH21jDoyW8wc3B3zleRa0dXN+kK/jLkabXMyz8KHEzP7omrvrqo+2j8KHEzP7omrvrqo+2sTc3AyOh7qI2WZBmB4ocS/yiau+uqj7aPwocS/yh6u+uqj7axDOUwQpBl/4UOJf5RNXfXVR9tB4n8S/yh6u+uqj7axDGcp9kBlzeJ/EvP7oervrqo+2gcT+Jef3Q9XfXVR9tYkEZKgGYDifxK2/5Q9W/XNR9tSPE7iV+ULVv1zUfbWHsU8hAZWeJ/ErI/wCUPVv1zUfbUm8TuJWf3QtW/XNR9tYjjCY2O6Ay8cTuJP5QdW/XNR9tH4TOJX5QtW/XVR9tYgHKYcEBln4TuJP5QtW/XNR9tL8J3Erf/lC1b9c1H21iaEBljeJvEr8oerfrmo+2pM4ncSe/ELVv1zUfbWIKQUoGWO4ncSfyhat+uaj7aj+E7iT+ULVv1zUfbWK7FRdgHGFAMt/CdxJx+6Fq365qPtqJ4n8Ssfuhat+uaj7axQkYUD0QGW/hP4lflD1b9c1H20LEchCAxtBKEBAAUgdlEpjopA8oBSTCkDTHRJMdEBLsgFLKfbKAYTSCaAMJ9ksp9kAJ4STHRASGwRnCQKaAkhIJoB4TGyQQVAHlNDWkgrItHaJ1Pq6pMGnrNU13KQJJGjEceflPPst7dSOqwlOMVxN8iUnLYx5pXq1rj0B/MujtIejVTRRRVGsNSZkO5orW3nx5OmfgeXstd71tjS3DXhtp17HW/SVFVVDRtNcM1T/fh/sA+YaqG66R2Vu+Fy4n3I3qWm16nPGPM4qtVju91dy2y2Vla7wp4HSEfQCspt/CLiRWtD4NF3tzD+MaVzR+ddpV3EHTFoibDUajtVE1owIm1DGBvlygjCx6o44aAgkIfqLJaerKOeQH3FkZC0P9S1anOjbto9/s1L2po5v0xwK4gVOo7fSXbS9xpKCeoYyeYtGGMJHMc9tsrcLOCGktJ8brBRmNt109PQzPniuTWSCafDg2Nox1wOf5lc73x80fUhtJab8fhUj2sZz0dQ3JJwBkx4G/jhVurtTxVPEnRdufORUsqayb1R2Pq/gsrQ4eWQVrz1q/lLhdNwym9u5ZPaFjSST4sme6PsFi0Vb6q3WCljpqepq5KlzWNxguOzR5NaA0e5X2Kq5yN1h7617nl3MTuq2luGMDJXHTuqlWfHN5Za+iqMcJGXRzbZWH8bbwyz8PZbs/1RZR11FM4Su5WENqYyQTg4BAxnB69Fd6asD8brXfpVSl/AbULWHcin6f4eNWGm1OO6hHOMtGncQ4IuWNjzpOPtgn5Qxuj2Z7S3eRv0/tVe8/HSxxlrQ3RMhPyL0849/7VXAnwaUtzynCbKaUkDBAXefZLzyqv695UO5p/wBhtj0gNVUOrOJNXc6C32ykaIWQyOt8pkineM/snNyt5jghueUfFA3Wv2nuvKOIxsa052XormlBwgo5zg05S4nkllAO6jlAO69DE9WlBKg1S67qQTyjCimDkoBjunuEmnqmoYJc2yjndGO6jsTuoBNp3TBOVFuFNowgDJwgZPdSSGyAYTzukUgThASKiRuguBSJQCccKOd8oO/RCAWEIPVCnAMe2QkgKABTb1QhSgPZNIJqQCY6JIQDUuyiEwgJBIoQgG1TC82r0BGEAFJMpICTU1EJqAPumUFA6JzAwqu10NZcqyKjoKaWpqJXBsccbclxKueitK3bVV2bQWyEuPWWV2zIm93E+C6a0Jo2y6LoXikaH1RYRUV0mA4jvg/itG/mqXVdaoWEcPnLsSLGy02pcvL5RMT4Z8FbTRRRXHWhNbVHDm26GQsjZ3/ZHj2ifJuPett3PVNm05aYaaono7RboWctPSQRiNgHgyNm594BPiVrTWXESnoY3fc6pipqduQ6vmZzNJ7tij6yHfw5enUHI0RqHXtXVV001vMpmkOHVtSQ+ocPI9Ge5vTsVzMLPUNXnxV5NR7ly+vmW852thH1FzN86r4zVMDXfcmmpqCmJ2q7m723+bYW749+/ktS6u4pTXhroq+5XW8gnLojJ8GpM/4Jvxv4TgCtX1M09VM6WeWSWRx9p73Fzj85XmIyujtOj9rbLlH689/mVdfU6tT2dvHn/Bk0msqtjwaG322kI6EQCQn38+QfoVHNqvUEhOLpNBnqIMRD6GAKzCIdwgxgFWsbWjHaKNJ3NV7yLrbb5UsvNLXXOoqLhFDK2R8UsriJADnlOT36LJrfrGnZqalulDPVWd1JA8Qyt/bDg9+ztnnGC0kfOsA5TnojooqWtOby12YEbmpFYydc8BOIU18pJrXd6l09SZ3Oo6uVoZ68OOTGQNg5p6AdRsMYGdvMkDcEHquDtHal+5TZKKsa+agmeHPaw4exw/GafHy7+XVb1tvFeSgs8Mtvv9DevZDfVVrTFUNH745HMfP2veVwus6HNVuOkuT8PrB0VjewlT4W+f18ToqlqS091Y+Ld3p7ZoKe51MbJoaSsoppYnhvK9jamMuB5tsEZ6rR54/XWJ4JstrwOzahxJ926u/GvXtpvfCm+2yKjudPUPbFgzU4EYIlYSOYE74zjxWja6Vc0Lqk5rk32Mzr14Tpya7jO7dxa0DXNa5ujNLR57TT0TT/ADVVT8VNBREMbo/STyfCqosfzVwcyJz5AxuAScbkAfSVlVBw51fV0zaqntLpoHbiRk0bmn5+ZdtDRa0perVb+P7nPTvaUPail7zL+Pd5s184kVlZY7PQWmnEbI5IqKVr4nygHmeCwBu4wDjbbO+VgS2JozhLdrqXRXW50NjBYRAZn+sL5MeyHNZnkbnYuPTbY7rFNVaZvGl7vLar1ROpamMAhvVr2no9pGzmnsR1V+rOtb00qkX8/wBStheUK02qclnuLMhI7ZSBKwxg9skwe2F6NGy8mdVNpKEkyMJJhySAYKAVFNQCZICWyjnxT6+5QCTVIdEmkdEOJz5ICYR03UQ4FMnbCAObdR6EoPRGdtuqAEZ7KOfFNAPbsonqmO6R6IBIRlCyBjqY6oQOqgDQhCIDBTUQpBSQwRhBTHRCQTCSYQDTwkE0AAYTCSYQDQhCAApJYUg3KxbA1kOhNKXDVd4bRUg9XC32p53D2Ym9z7/JeGkdOXDU14itlvjLnv8Ajv7Mb4k9gukdOWi26Vs7bdScrIYhzzTkYMrvlO/QB2yPNUWs6vGyhwQ5zexa6dp0riXFPlFFz01bbLpOwfBaNrKamj3llePakd4uxkk+AHicDc513xa4kUdHAaMBtTOd2UQd7DfkvnIO57hg7jJ7FWPi5xAfA4W+3Sj4QAeVuNoARjmPi8j+SPMlaYJknkdJM9z3OOXFx3J96p9I0OVaXpd08t8yx1DUo0I9RQKm73S4XqudWV8zpZHbAdA0dmtHQAeA2VOIT1wtp8JOFUetnU4++a32yWoJbEyphkLXu+SHtBAd5HB8Mrbw9FCaOMufrK1l3+Bf+pdJV1G2t/U4kvDKX6lH6PVn6zTOUGwnwTDPJdR/+yndpifUausZHmyX7Ks+qvRZ1bZ7DW3WjvFquslLEZfglKJPWyNHXlDmgEgZOOpxgJS1S1qPEZr4/wAmE7acd0c6cqi5mVV1ETo3kEEEdQV5EKwTyeDWCnMeF5yR7bKqIKg5pKkFJuOyOfDs4KqDH5KPq0yDzimfHK2Rji1zTkHwKubbtdKmjkpZqyZ9O8guYXbOI6Eq3thJPRVcTOVqxlCMmm1sZRnKKaTKSd2PZAV50rqm42GUmkmc2N/x2H2mO97TsrZJFzE7LwfC4DOF70a06MuKDwzxqUoVY8M1lHQGiNVx3ej9YGCCVm7gHZYfMZ6e4rOa8WjV9jjsGpucU0ZJpKtjeaWhe7qW/KjOBzM74yNxvytp693CxVzaikeRnZ7D8Vw8Ctt6U11R187IZXNgc/AYScAO+ST+g98b5yu4sdVt9Rpej3W/ecPf6RX0+t6TabdxiuutI3LSd4fbbhG0nHPDLHvHPGfiyMPcH/yO4WMluF0dIy36qsn3r36cQxcznUNY4Z+BTHx7+rcQA4fONxvorVdjuGn7zVWq5wGCqpnlkjM537EHuCMEHoQVzWqaZOxqYfNPZnS6XqUL2lnaS3RZQcL07bLzxtv1TBKqS2JgkJ5S7IQkl8yCEspjcIBd08pA7oHXCxYJtTyotwpEjsgE7xTB7LzLj0KkHICZJCWUs5SwgAAkoPVPO2FFw7lASyoOJQCUOQEQcIRhCyBYkBATWIBCEKQMYTSCakDCEgnlCBhMDdJpUh4oSGMJpZCaAE1EpjogGhGUD4yxYJMGThXCgoZaueKnp43SzSvaxjGjJc4nAAA6knbCpqVnO8DxXU3op8Oo5BLrqvgyyhzHQh3R05HtOA78rSfnd9FbqN8rSk5vsRt2tB1HzKnRuiY9BaZjonNY66VDWyV83XDv7mD4N6Hzz7zgnF3W8NoozTUT2OrHOLY874cNi8+TTsPE56gLZ3GXUcemrVNPPL6ueo5hG/bLR+M8DuR0HmWrjm81811uM1bNnLz7Lc55WjoMrk9Cs56lWd5cbdh0WoXUbKiqFLfBSOdJNM+aV7nveS5znHJJPclRlcQ3AK9Q0AKD2c2wXfeCOSy2ZDw+1hXaXq5eUOnoanDaiAnZ3g4eDh2K7B4RcQ49TWxtBX1XPXtjMkExdtVwjv5Pb+MPnz1xxFdLfVWqaOCsZ6uWSFk3J3DXtDm5+Yg/Or7oLVNRYrjA01UsMAnbLHIxxzTyDpI3/WO465wFQazo1O9pucV6xa2F+6TUJ7HftPcJIn/GKyG13BzuV3NuCCN1qjQeqqbU1nEoLG3CBg9fGzo4HpIzxY7Y+RyPM5bb6x0T8F3518ylCdvU4XujpJ041YmjfS04Sw2yWXX2naf9o1UmblTxs2ppXH+uN/ePOc+Dj4EY5pkZyk9sL6W0stNXUc1HWQRVVLUROinhlaHMlY4Yc0g7EELiv0iuFdRw91KJqFj5dP1xL7fUE55D+NC8/Kae56gg+K+jaBrKu4dXU9tfM5a+tHRllbGo3BLlXo5uD3SXT5K8gGZR6vyUwvOpl9WzA69kBd2WC4fcIXsU7nUQmELpAM8jiMt5vAOw7HjynwVA6MtOCuyfRa07Yr3wwbb7rRx1dNdrRy1cbh8bFRI0EHsRygg9iAfNaH46cKLvw81K+F0b6mz1Di6grWj2ZG/Jd4PHcfOMjpW2mpU7icqe0ov9WbFxb9Vw+KT+Rq0NGegJOwHifBbqvdy0dwhp7RZ4tIWfVGoKmjjq7pVXWETxQesaHNiZG4FoIG+cZwR44GlDO2juVNLJHzsila9zD+OAc4+fC2/eDpTWNWHR18jp3QBsU7IhJI9m5DZAXNIc0nGQTsAMbBWMLT0usqeceHY/Py3/AMGlXrq2pOo0R4hWLR+t+FFRxI0haYrFX2yrZT3e3QZFO4SY5JYwfiZO3KNsg7Y3OkIJHxSZB6dR4rdmsLxpnR/CibhzpqpkrrjcqttTeKlzQAz1Z9iIYJ3BHTfGepycaVnYQTsvOhKScscsN48l4nq0sLxNtcPtVi40zbfVvPwqJvsPJ3kYB38x49x7lm+rbU3XGkTI2L1mo7JBzQuaPbq6Ru7mEfjPi3eNt2cw3wAuc7TWS0VbFUQyGOSN4c1w6tIOxW8NIaknc6ivNDL6ioikDmlu/q5G9RjuNxsdiDgrubCtHVrV21b2lszkL62lpl0rmj7Mt0amljDHbdOygs/4wWGmoLxBerVAyO0XlhqaZrB7MLwcSweXI4nA+S5p7rASADuuSr0nSm4tbHU0aiqQUl2kh0QeijlGV4nqiQCkvPKk07ISSAUc43TyouUAkPJS7KLThSz4qAGAeqABnok47bI5uiAfRB33ylknqhAAOyCkkSfmQEsBIqOSmgBCMoQFhTBSQgGhAQpQHlAKSeFIGjCEx0QgOyY6JKQQkEZQgdcIB5QCkmEA0NO6EDCxYLnYopqm5U1LSwvmqJ5WxxRsGXPe52GtHmSR9K+hNphptK6MtmloHNd8Bp2slczo+U7yOH8YnC469Fu1xVnEpt7qohJTWOB9Zyn4rpRhsQz29p2R5gLeutNVTUOnbnczPI2X1TuWRpOWk9Xgg5BA5nN/fABcJ0oqzr1oWcPxb/sdHpFBdW609lsaB9IzWX3zawkgp5eampx6pgB2DGk4HznLs+Y8Fq9owvWsmdVVktS/40jy7GOnl+hQK7Gyto2tCNKK2RSXVd1qrkwWYcF9HS664iWyyAObSulElZIPxImnLvp6fOsNc7HVdLcGLe7hrwYvevaoCO611K80gcN2NwRH87nEnHu8V5aldejUeXtPCXvJtaPWTz2LmaM4vXOC9cSL9cKVjWUzqyRkDWfFbEwlrAPLlaFiPRVb8u3O5O68HsK3Yx4Uka73Nk8Gdb1Vju1NSS1giDSRSySH2G83WN/7x35jg7dR1rZ7jBdbeyvpwW5OJInHLo3jq0+784we6+f4LgcBby4C8QK1l2jt1XN66QxNjdG4+1UxtzgAnrI0E8vjuO5K5LpFo3XRdeluvr6/yX+lX3/VNnVlrriw4ztnCumpbLZtaaVqtN32PnpKpo5ZG/HgkHxZGeDgfpGQdisRpquKWKOopZBJBKA5jx0IV+tNcQRly4ShXq21VTpvDTLm4oRqxw+04e4n6Kuuh9WVdhujCXwu5opg0hs8RzySN8iB8xBHYrEnBd98ZtA0nE7R4oozFFe6Nrn2yofsMkbxOPyXY+Y4PTK4SvdtrLXcqi319O+nqqeQxyxPGHMcNiD5r6tpWpQv6KnHftXccfc27oz4S35wqKrJ5lWP2VFVdQrQ1jtr0O53fe7boS44bY+YDw/btQt76ks1m1TYKixX2hjrKGduHsI3aezmkbhw8Rv71zx6HM3PR0sYPxNPgf8A31QukYCQ7bqvm99Unb3spU3h5f5l9wKdNJ9y/JHAPpI8JKjhpqKCMVray3XBr5aGTpIGtIDmvHygXDcbEY9wxHhMXNvsrs/2vlJ95XR/p/t55tHnPSCr/nQrm3hq8svEzRjJ5cfSvpWhV5VJUqknzOb1OGKM4lNq6IM1heztn7oTj/SOVZoXQ+oNcXh1ssFD8IlZGZJXue2OOJg6ue9xDWjzyqfXLgzWN636XCo/pXLZfCahqNQcE9X2DTk7vu5WVFJNUQs/rktOx8gcxg/GwSxxA8V5V5ygsLvXzPeC4tzD+IPBvV+kLP8AdueKguVqa5rJa22VbKmKJxxgP5d29RuRg5G68NB3SmNFFQuPq6t0nqznOHjqw9988zfnC2nwWl1HpnS+sma4grI9IwWeppSysjLBNLI0NZEzmALjncAdDuMZJXOlPO6Kq5z32/8ANbOl3sqFxnuNe/tYV6Th3m+6OmfqPRt404MyVMTHXO3sxuZYm5lYPN0Wdu5Y1ablzzFbK0nfKmirrbf6V4bPFIycfJJafaBx2JBBx2WLcRrbDa9aXKlpmltK6X11OP71IA9g+ghdBr1CPFG4htJFPo9WUc0Zbox0FGUkLmy9JDdSGyi1NCUM7pITyRshJIBMhRyjOEABCNs7IGxygHlIHdB6FIDxUAbikTsg4AUXDPRMAeUicI8ksKAPm8kJYQsgWVCQTUAAmkE3EYQApKIUuykAE1FSQAmFHupBANNvVJMIQBSTyhCRbqLzgEqRXjOc4AWLB0BwCpPudw6rbiTyzXStDB5xRg4/zy8fMFHjjW+q0NFCHt56uqDSCDzBo3yD4E8w/iKq0V+1dA2GkDsNML5seBc4tcPpjz/GWI+kFWP+FWK0+s52wUXwgHykPxT5hzZP5S4ujT9I1ZzfY/yOlnLqNPUV3fmat37oTPRRIcdmgkk4AXaHNb8jMeDejZdb65pLc5pFDCfX1kgGeWJvUe8nYe/ut3elrdY7bo216dpMQsqZeYxNGA2Ng9ke7J282rKfR20T96OhoqyqjIudzaJ5z3jZj2WD3jDj0zkAj2cnR3pQX0XfiVJSxSB0FuiEDQDsD1d82cn51yELr7S1dKPONLPxLt0vRbN98jVBUCNl6E7LykOGkrrykMz4MW+guOto4rpRist7IZHVcW3txcpa7BPR2CcO7HB7L04saHreHuqYvg88k9rqf2zabgwY9dHnIyR0kadnDsfIhXr0Z44pNT38zNBEdgq3gnsQ0Lbk9JaNT6dn0nfpHNt1Q/1kFQ1vM6inxtK0fJ6B4HVucZICobrVVbX3VVF6rSLa3sevtusp+0i3cCeItNd6A0d1qBHVNcPXMPxck7St8ATs4dAcHoStyMe6CQb5HXI7+a4fvlrv3DvWk1vq2/B6+jfsW7skYejgfxmOG/mCuoOC+tqTVWnoKZz2isj9hoLvbDvkHxPdp8BjrnHM9INGVH/c0F6rLnTb3r11c/aW/ibis1wwAS73har9KXheNU2l+t7BSZvFIz+qMMLcmqhaMesAHV7AN8dWjvjCzClnMM3LktCyyy3F0YaecbdFQ6df1NPrKcdnuZ3toq9PxPnHMwtJyrfU9Qui/Sm4Vs07Xu1jp2nxY6+U/CIWjPwOc9W/wHdW+ByPDPO1WCHL6za3ULmmqlN5RyNWnKnJxkde+hduxo/6iH/+yZdNsGHLmD0LHgsdvu2yhv8A93MunWOG2fFfPdYwruX12svKazCPl+iOY/T8fmo0g0f83q/58S5l0A8MvryT2H6QukPT4kzcdINHalqv58a5p0aS27v9w/SF9C6NyzTpP65ZOf1JerOJ6cQN9YXs4/8AiFR/SuVJpO+Xey3SKS0XGeilfI0GSGQtcN+oI3B3Krtbjm1bef8AH58/5Rys1spZZrzRwQRSTSyTsaxjBzOcS4YAA7raqJSzxbPchZ7DdHpaXm71OuKC1y3Ormt8dqpKhsD5SWCR0ftOx0yTuT1Wi6gcr8rc/pRuY7iVDGNnxWeijkb3a4RDIPgVp2qYc7dVpaekraDXcj0qZ4uZnWjJJZ7CWtBd6mTJJOcBw6eQBafncrhxHb8JobFcs5f8FdRyn99E7Lfn5HsWu6G511GYnU88kZidlhY4gtPjkLMaq7xXrRsbZcNrKWqDyG4DXte3DiB2OWt6be5dc76ncWfUy3iUTs50bpVU+TZjpQOqDjKMqgZcDzhAPmo901BKJZ80/BQTCEnohLKCgApHPmhGUAsnxUgdlEoHRAMoCR6pEjCAZKjlATPRQCBcfNCllCZBZU0IQAhCAFIGNkwUkwgGjKEIBphRBUkA0JZTQAglCEAj0Xi4ZeB5r1J2K8m7yN96xZKWWjoaxtIstsiOwbSR/NlocfzkrAePxDeJFRTDZtPS07GjwDomvP53lbEtY5aCiDtsU0QH8gLX/pEM5OLV1BH9qpiPnp4yuU0rnf1Pf+aL6/8A6SHu/I147otm+jboU6w15HVVkD3Wq24nqHZLQ5wPstz78Z7gZPgta01PPWVcNJSxulmmeI42NGS5xOAAF37wq0LTcPeHlHaQxra+VglrXgfGlI3GfLOP+AtzpBqasbV8L9aXJFfp1v11RN7IvVVyBsjnNdyRsLiGDBDQCTgeQ3Xz81XPPW6luVbUEOlmqXl7gdi7mOceS72krGMkxJDFKzuyQZafeO6jbJdP21v7Q07YqJ3jT22GP84auL0LWKOnccqibbL2/salw0o7I4CpbVcqw8tJb6qpOM4ihc/9AVBcaealmkp6iGSGaN3K+ORpa5p8CD0K7k478TZ9LcP6j4JVvhra5pp6f1TuQtBHtOaR0IBwCNwSCNwuGK2eSolfNK4ue9xc4nuSu+0rUftCj1qjhdhz13a+jy4W8s2X6N8oj1BqHIJ59P1bfpaFsuCUM3BwfetY+jrII7/qAnvYKvHv5FsAEnGOi5vX45u3nuRe6Q8W/vZddX6bh4k6bjtMroo7/QsP3HqH4HrBnJpnO8Cc8pPRxx0K0Dpi83TRWpnmSGWN8TzDV0z8sJwcFp8CD081vmgqXRPzndWvjNpBmtbRLrC1wE6hoIg65QsGTWwNH9fA7yMHxh3bh3YrZ0fUIyTtLjZ7HnqNrKEvSKO6NuaPvtJqnTlPdqaUSOc3Lnd3eZHY9iP1q/UNW+FwDjsVyHwO4hTaJv7aete51pqXhs7Ovq3HbnA+jPiAPALrSX1U0ENwpJGy007eZjmnIwRn9G/uXL63pcrG4w/Ylsyzs7yF3DK37TK2fALvbKq1XWmjrKCsiMNTC8bPYf0EdQexwVw/x74cVvDzV77eeea1VOZbdWY2lj8Djo9vQj5+hXX9srfVPaC7BXtrzS9m4haLqNOXYiJzjz0dUG8zqaYDDXjxG+CO46b4WxoGrOyqdXP2H8maOpWPXR4o7o1H6EjiBXOcfi0AYP8ALuP+tdQQyZI3XNnosafuul71f7Ld4vU1dCDBI3Ox9sODge4IcCD3BC6IpJRkd8LHWqid9LAt4fdRycwenfP6zUGmIvkUU5+l7P1LnrR0M0slxlp5GskgpnzNJGfign6dlvT05Z+bW1kjz8Sgf+d4WkdBO5Tds/FNBP8A0bl9G6NNq0pvtw/1Ob1NLjkn4foULjVV1eT7dRVVMuTgZc97jnp5lbZoDaeDtjFxk9RXa9rocQQnDmWtjh8Y+LyD+ntknFuBj2ycUraxrWu5Yqg7gHf1L9/esY1c+aXWN5lqJXyv+HzAuccuOHkDdY14O4q9VLlBLL8ezHkZU+GnT4+3OCnqqmpraqWsraiSoqZ3GSWWR2XOcdySVX6T07U6o1Nb7DRYE9bO2LmI2YCRlx8mjJVZZ6Skt1K28XZrCyP2oYJGB/Oexc07EeDTse+yu2k+J8ln1DRXCKy2ymMMwc6Slo4YJOTPtAOYwEZGR4K0q2rhR9pReHhfl/BowuOKphRcknzfZ9IzZlv9H9l9qNHVFHe3SU7zA+9Gs5XyTA4Pq4uXlLc9ASM4OBnGdecSNET6B1pWWKWrbVwcjJqSoYMNngeOZjwPdsfMFbA1Hw00lWV7dTx6xpLXp+plNRIJoJBVR8xLjG0Y5XYzgHmB/e+OF8X9X0usdXivt8cjLdR0kVBRes+M6KLOHHzJcT9Cqreriqo05OSxzb7H3fXcb1SD6vMo45/HxMPIwgdUgcpqxNYE8pFLqhKJJt2Ki3onjdCSeUZUE8oCQOyjlLdCAlnZBKjg5ynlAGUkdkIASUT8ZSCAEJZQowCzpoQgEpJJjoiAY80wkpdVIAJpJhALupKPdPJKAO6koqQ6IGCEJEoQiDui8mnDwfNeh6LxOAVi+4lPDOirc98lot0z/ZD6Zv8Amkt/2Vh3pLR44jisafYrrZSTsPkIhH/3ZWSaUqHV2kLfKXhzmMDDjs3lDh/nmX6FQ+kXR+u01o+/NGX/AASWgmeOgMTzyNPnyku/jBcnpsnT1CSl25/c6G+gp2kWuz/BZ/R2rtOac1jFq/VDZZ4aFxFFTQNa+SScjZ2HOaA1oOck9SMZXTGqOMtoZaXXGKOhkY4ZEUt0jjm/ktDx+dcIknxKA456re1PQKeoVFOrLbs+miutr70eOIx5951fpTivNq7VJttHZ2w0zI3yTTfChJyADbGGjOXYHz+Sz2OqcSN+pH6lrn0ZNKfAeGs+pZWZlu1U5kW4OYYvZ6djzl3zKfGjUbtNaVnEL+WqrQ6njLdiGke0foOPEZ8cLib6xo1dQVpbRwlyOjtricbXrqrz3GoePOqjqTVxhgmMlJRN9VHg+yTnc/P1J9w6ALW0uwXu57nudI85c45J814y9F9MtbeNtRjSjsjka1V1pub7TYXAR/JqS6t/uloqWfS1bSDOVoHdai4JvczVcwb+PRyt+lq3WaYg5cOh3XIdIXi69x0ej/0/vKSGB7hzAHGeqvNkrqihq4qilldFNE4OY9vUELFtc31+mbbaa1kYfDJWSRVEZOOdnK07HsfD9WVfrbUUtbTxVVDKJoJQHMeO4/Wqm4t5wpRqvZlhTrRlOUH2GAcfuHkFC0a403CG2yqk5a+kY3HwKc9wO0T/AMXwOR4Kt9Hnid9zHM0lfpw+ikOKOR5wYzn4mfAnpnvt3wty6flp3U0tDXU8NZQ1UToaqnlbzNljd1af0g9sA9VzVxv4d1mgNStNOJJrLWky26q+U3vG4/Lb0Pjse6vrK6paxQdnc+2vpNFPc0KlhV6+l7LOr5/2PlmY4OY4ZYfEeP8Ax4K52msccBzu2CFpH0c9ftv0B0teqkCuYM0kkh/rm3T3rbExfSSlhyMHBXF3tnUs6zo1N18/EvqVaFeCnDYy2NtMbmLo1uKp1N8Ge75bA7mbnzBJ38Dv0GLva5SXknqMrDKCtyBvlZBbKkesGOpWvKpKTzIwdJRXI5l9N2Uv4iW1vybdn6XLTGjXY+6gzjNDP/RuW3/TRcXcRaBx6G2jH8ty05pN2HXHJ/8Awc38wr6/0cx6JT/+f0ZxOqr7yS8i/wDAyUQ8TaGUnADJt/8AsnKza8kEer721m2bhUD/AEjl6cOZjT6vglacFrJRn3xuCptfb6zve+f6pVH9I5bnU4n1j7Vg8+syuDuZc9ZR82n7EQMFwmLj8r4gGViEjHg4yVmeqnc9gseOgbN+lqxsRtPULaunmtI1rZYpRKenbUShsZleYx+LzHH0K6NppOTmDTyrIeFGmY9Wa+tennSmKKokJme0btY0FzgM/jEDA81uPR+ueD94qKzRdfommtNsmkEFJcIw51S72gPWOkJJ5tw7lxjbHgqupcKnLhS5rc36dNzWZM533aN0cyvvEGxu0zrO7affM2d1BVPg9a3o8A7H5xg/OsfWzCSkso8GubJ5TCgFJZgkEx1UQjKAlkeCElIdEIEkUwk7ohI2nshJvXKCSUA0id0KJO6AfmllAJQ4ABACFHKEBa0IQgBMdEkx0QAhCEA8oykmAgGgIQEIHlCMIQZHlIpocNkGSDui8H9V7novGQbrFkm1eD9xNRbKi3uf7cTQWN8Q1xcMeJ9uUrOdX21+oeEl7omN9ZPaJWXSENBJ5NmT4H8HkcT2DCtKcPrr9yr8yVwLmEHmbnHOMHmb/GaXN/jLobRFyobVqSI1fLVWydrqasYW5EtNKOV+QOvsnmx3IHiuU1GPo97GqtmdDZvr7VwOXHx8qhFG6WVkbAS5xAA8SSsm4k6dl0nrS62CY85pKhzGP2xJGd2PGNt2kH51e/R4sUN+4uWSOrjLqGilNwq/ZDh6uAesII7glob/ABl0lStGFJ1X2LJRRg5z4Vvk69ZaY9LaLsOm2jlNBQRQPbtkScvNJ8/MXbrj7jTqh2pdYzCGUPoqU+qgx8UtGdx7ySfn8AFvj0gddvpdLVb2v5au4F8EfL8kgc+D7iB5cy5RDnOJe85cTk58VyXRiydWpUvqm8m8F1qtbq6cbeL2QiOy8ZOi9yvGXou0KEzTgnvrANHUxOH5l0LNTE5OOoK564JuxreDzY/+aV0wIxIRjwXBdJ5Yuo+R1Wiv7hmovSDj9Xo609s102f5DFifCHWTbVVttVzk/aUzvZkIz6l3Y+OPEb+5Z/6S8AZoi0Oxj9vTD/MjXPTZHsI5XEYORjsVeaZQheaaqc13lde1pW945I7DoqgMLHxyBzTghzTkOHiPJZLcLXZdbaUqdMX4YpqjD4pmj26aUD2ZG+7uO4yFojg1rFlwpY7FcZWtqY24p3nbnHyT/q/4zt2gq308jfaIOfHouLu7Wtp9fCeJRfJnRUalO8pc9mcsassV94ea3ntlYX09fQyh0U0ezZG9Wvae7SN/zLpThPrmHXNhAqJG/damGJm53ePHz/8ARXTidoqm4n6RFMwxR3+gjc62TvwPWDqYHO8Dvyk9CfArlHT94vGitVeva2SmqqWUxzwvGDkHdpHzLqJxpa9Z8S5VI/XwZRU5T02vwP2GdhNnfDJnfPgr/aa3225ccrAtI6lo9XWNlzo3NEwb+zRZyWnx/wCPL5sgttQ5jgOpHiuGr0ZUpOElho6OMlNJrZmlvTHcHa2tMmc89t/7xy0nbKsUsU5Y0PklY6LlPQBzSM/nW6vS+YTftPTfLtz/AM0pWmLHQNqJS+Zxjgj3lf3x4DzOF9W6PcTsqSjvjBxGq8Ma88lz0XE6GufcpSI6eJrg57jjORjA8eqt+qJ23DUtxrKfLoqislliyNy1zyR+ZO61/wAIkbS0reWlj2DQdj/xv9KudOyntND8NqRzVrwREz+5gjr/AAj/AJowevToZU4ySpRfKOW2VKk4t1HvLGEe98labJaYXbSM9aHNJ3By3/j6VU8PdNR6gu5dX1QorRSgyVtSSBhoG7W52z5np13wAbNZ6CrvVyaGhwc93tua3PKPADuegA/QrtrS7ww0MemrQWikgwah7DtI/qQCOoHc9znsAtW49fMu/Y9aWY4j3bmbycbvuNeoqTSFhs9ts9NKI45m0Y9dNGMDL3DDjzYOc74PivW86k4UWm/w6ot1qq6+6D9sU9HBM34DHNnIOSGyYDt+VzANsbjdaTfTyEZxupwwnmBPbsqp6dSymm12PD38ywjcvZrJeb7dKu83iru1c/1lTVyulkd4klUXXdA2TC3oxUUlHZGu3l5DsmOiNkbY2WRAZTSCaAeUfOo5TGyAMp5UeiMoCXQdUgfJRTHVAMlRTOEiUAZ3QTskkAgGhCEBbEITyoAkx0SO6MKQNCEwgGcIQhCGCAhAQDQjKEAx1Q7qkhAJ3ReUg2Xsei83AYWLJRCJ7o5Gua4gtIIOei3Zo25tuGnIJMn11MAxw7FnRh69iHMO23K078y0kBg/Os34V3JjLubZJIcVDT6vYZLu7W5OziAMbjJaB0O9Zqtt11BvuLDTrjqquH2mb8djbb7o2z6jfIyG/wBC4WyqYetXAG80Mvm5o5mHO+A3thVfo0W0UumtQ6jlbh1RJFbKVxb1OfWS4PiGhg8w9YhxkqpIILPZXdRC6slAdkc0rsNI8jGyM79yfcs5vFaNDcGLHbafDal1G6qlIyHfCKrcfxmRCPB7Zz1G9bX6ydhCi95vHuNlKEbyU47Lma04t6hN/wBVSRslD6SiBggx0IByXeeXFxz7h0AWI9kty4udu4nJKa6C3oRoUo049hVVajqTc32gei8Zei9j0XjL0XqeZlfCGT1Ws6Zw7h380rp62VAcRk5OCuW+Frg3V1O49mv/AJjl0Ra6pxlaAVw3SeGa8fI6jRf+Fos/pPwh3Dm1zAY5bjIPpYz9S5mcMFdTeko0ScGrdN4XYg/PGP1Ll14V10almxXmyr1f+pZKhqpqSpjnhkLHscHAg46Lo3hpq2HVFqayV4FwgbiVveQD8YDx8cLms7EK6aZvVZYrrFcKOTlexw5gejhnoR3W5qunRvqWPxLY8rC8dtPnsdiWO4up5mtDtgd8FYn6RXDOLVdnl1xpyl/qvSs5rlTxtyamMD+ugfLaB7XiN+oOTSV+pL5Z4bnSvZlwxIwHeN3cb/8Aoth6SvUtPM3fG/Q9x5r57b3FbTLnrFuuTXgdTXpU7yjw9+xyNwp1lUaQ1DFO5zjRSu5J2HcAHbOPcuqLc+Ktpo7nQSsnppcFrmnPVad9JzhbFZKg6101AfuNWvzVwNbtSTE9v3ju3gdljnAviHUWK7w2avqCbdUEMBcdoz2+bP8Ax2XSarZU9ToK9td1v9d5VWNxO2qO2re4zD0u2/2HzObguoalv0TD9a0DDUS/B5Kdpw15yT7gV0T6YfqjatBvYWuDqatwQc7etj/WtDWinp+SWrm5XMgx7BOA5xzjOO2xz8y6Do5Gp6DSUd8fqyk1WcfSJt95726mjt9N8OrAwSHDqeNw5sdw8jv02B69dwFT0kNberjyAue85PtHIY3u4nw3yT4+aUj6u93FkUbHSuc48jA3GfPbpsPmA8lkdXUt0taxR0c8f3TmcHvdHu5uOjie2PxWjvlx/EV5UlBLhj7Pb4ldwyb57sleq6KwUDrLbTive0iqlHWIEYLSflEdR+KDy9S5VfAzTls1Nr6joLxE6e3QMdUVMTSQ6RrRswY3PMSBtg4zjssSslNV1d0p6agg+E19RK1kDC0OLnuOAMHYnKr7Dq7UGm9U095jqXtq6SX+tvA5R1Dm8uMDIyOndaleDq05c8Nrke1FqEklt2m69C8RtJ66vLdF6m0JZKG210zKe3igomRS03O8MBbI3B5gXBxPQgHIWktT20WjUdxtjZBK2kqpIBIB8cNdgH51nt54j6Kt1fHetDabfT32eAtfPUx8kVI9wPMYYw9w7nBPj0C1pNPJPK+aV5dJI4ve49XOO5JWlawlGbaTUcbPfPabVbDis+14EAmo58Ew5b54AUJcyYIQEwhRRnfCEYGmDt0USmNggyBUT1Uj0UUJGEICCgEShIpICWUZyooKAkhRyhAW5CSAVAGE0kx0UgEBLO6aEMYTUU8oBoQgISATQglCECCjsllCQyokdlLdI9VAPJ3uRDI6KVr2khzTkEHBBUyMqBbg5UbkrkzKrYK7X2vLXRSNaKitngpSWjYN2aXeQABJ+dZPx61Ayv1QbTTZFPRnYA7ZwA0D3NDB83krbwZq49P1t41hNG1/3It7xTNcNjUTD1bPoDnH5lbdFWsau1hzXOocIyX1VY4HL5GtBcWsHdztmgdMnJIGSKycIq4437NNfN/svzNunKUqbgt5k7toi9W3R1p1XLCHWu587GyNG8MjXEBjx1Bc3leOxDtuhWNFuAuhrDf2xTVltu9tirLFcmCGut3xW8jfiFh/FezHsuxkdOhwtd8WOHUulXR3a0zvuemqx/7Tr2jdh/uMo/Elb0IPXqMr0s7+Fx6ueZN1ZzoPPYa6JXlL0Xs9pC8ZAcLfzk0jKeFEdE7WFOK64w0MZY8NfKDguLSAM9tz1K3xSNMFUxoc14LsBzTkH51y2HOb3IWZ6B1zWWSsjiqyamjOA+NxxsM4IPZw3wfPfZc/rOlTuvvYPmlsXWl38KH3cl7zfvpCwc3AO3y4/wDjIJP/AGRXKzwuq+PVxorj6OlqqrfKJaaa7tLHgY/tR2PgfJcrvWfR2DhZJNYeWa2qtO4bTKZ7VDp2XuQV5Par0rjK+GurZ9NXhrnFz6OU4ljz28R5rpK118U8ENXSSCSCUczHN6Y8Pf5LkBuQtqcGtcttbjZbo/8AasrsxyHrG79S5rXtJ6+HX0l6y38S70q+6uXVz2Oq9N1dFc7ZPaLrDHVUNXEYJ4ZN2yMcMEf+fiAVydx44Z1vDvVH7AySeyVpMlvqxuC3vG49nt7jwwVvuyVr2TtfG72CAWkHY+Y8lsea12DXukZ9LahZ6yGoHNHKMc9PKB7MjM9x+cbLlNH1KWm3HDP2Jb+D7y21G0VxS44bo4i1brG6am0/ZLdchn7kslbHIXEufz8m5+aNv51jNL6+UNpomud614AYBkud0Ax36rMeKWibronVVXYrrFyvgOY5Gj2JYyTyvbnqCP8AWOoKloSWy2mxXHUFe0TVcUraeihzgvc5ri7B7dgT2B23IK+k05wo011e3h4nKTjKpU9bchLDBpO2l72xzXKduA045R3Ix3aO/Zx23AJWJPllnmfPUPMksjuZ73Hclelwq6m5XGStqnc0kp2DRs0dmgdgBthZPZ7NHboI6+5RsdVuw6npHDPKOz5B+hvU9TgYzZ21vUupqKWEV9atC3g23kdjoJLNA2vc9zK+UZiaNnQtI+MfBx6AdQMnwK99eVtrvFC643GmfFfZAAKiEgNqcbF0rT+Nt8ZvU9QTkryqasQ89XWSOcCSTk5dI49s/pPbz2BxOrqpa2sfUS49roOwHYe5Wt+6FtRVBLLK+0hVrVesbwvrkeNPHh3MVUt6KI6KQVAXOSQQemUgjsgFlSGwUUb9kCGSmDvlRG/VNCSYOU+qg0qWcIQGUu+UKJG6Ekspd1HZMHdADjvhCRSwgGSllGUjjCAaFBCAo0k0LEAjdCY6LIAhAUkAgmhCAEIQhAIHVCEA0IQgQJHqmUkAlBw33XoouGViSXFt3dHpd1lhaWtmqvhFQ/Px+VvLG3+LmQ+fMPBUVvramgrYq2jnfDPE8PY5hwWkdCF4FuAlgjG6xUI81jclSaaa7Deuh7zRa1pPUMMdNf425fTk8raoD8aP994t8lkmnbrU2R1ZQ1NHDWUVU31Vdb6tnNDOzwc3xHUEbjsuaaeolpp2TwSvilY4Oa9ji0tI6EHsVuLRvE2hvXq7drJwgqeUMiujGdT29aB1/hf+q5i/02tbS6625ruW68u9eBf2l/TrLqq/8MrtZ8JKe7Uzr1w6fLVx4L6iyzHNXTeJjP8Abmddx7Q7jutM1lJNTyvimjdG9hLXNeMFpHUFdJOoa2ijiraaYOhcQ+Cqgflp32c1w6b/AJx86r7zBprWcTTrS1SS1/KGC70OI6wAdC/PszY/fYdj8ZZ2fSCD9Wvy8TC50eS9al8DlJzCDuoYweq3dqrgNf2c1Zo6rptVUBHM1tN+x1bB4Ogdv/ILh7lqW62etttY+juFJPSVMez4poyx7feDuugpV4VFmDyimnTlTeJLBeYdY3Obh+dG1B9ZQsrG1ULid43BrmkeYOfmwsed02U44SxmMYKRbg7ggrOnCEM8K3MZScubPNQc1ehSwvXBhkp3tSY9zHAtcQQcgr2c1eTm56LFolM2jovi7UWK2QUFZbG3COL8Z0vK4D5IOOnffffwACzei9I2gosOpNJTRyAdXVwc36PVrnbld4KstlsuFyn+D0FHPUyEZ5Y2F2B4nHQeaqanR6yuJ8Tp5b8Wb0dVuKceFS5G0uLfGOfida4KO52OmgmoiTTVTXZlY0ndpONwfDx8FreyWevvFayjt9NNUzO6MYOg7nyHiSsns+kKOjpzNf7g1sh3FFSOD5T/AAn7tYPpO49khZtYaqGnpxR2qjioadx3jhHtSEd3P+M7H0eQ3z2Gk9HZSSi/Vic5qOtqmnJc5fIslt01TacDZKgQ190Az8UOgpz2xnaR3vGB++6i3XmeKna+sr5nlzyT7TvblPz+fU9vPornq7U9vtgdFHyVNXjZjD7DP4RHfyH/AJLWlyrqm61TqmpkL3nywAOwA7eGOytb68trGLo23OXeVtlRub1qrX5RJXKunuU4c84jZ7LGDo0KMbQBjCjFHgL1bsuUnOU5cUtzpIxUFwrYFIdEu6M4WJJJI9UsoyhI0BCEA0ZSQhIwpKDU0IGVF3RNI9UCIqSj3TJQMCkhCEgkU0O6ICKE8IQFCmkmsQCY6JJjosgAUuyimCgGhCEIYIQnhRlDAkJ4RhSSHZHQIQgGlhG6YBUZQFhGFLCMeCZIwQPuUHDPZe2Co8pUZRJ4Oak3Icd17lhUXR5QIyXRWvdRaTLmW6q9ZRvP7NST+3E/IwfZPQ422W5NJcSND39jIbiJNPXA/K9unefJ34vuOB71zmWOAOyieYDlwqq90a2vHxSXDLvX69/vLC11Kvb8ovK7nzO0LbTSOayShqIapjiC2WneHtd5jv8AmWVGZl4o2UOprdQ36mbsyO407Z3MPcte72mn3FcLWm/3i1H+p9wqKcd2teeU+8dCs4sfGrXFu5RJcRWRjALalvrNvDJ3+bOFzdTo1eUJZtqv6fkXH2xbVl97A6KvfA7h5qCnlFqpqrT1Y8H1ckUzp4Wn98x+XEeOHbea574gcLdQ6JuHqdRwvgoXO5YblTxGalk8MuGC33EZ8lsXSXpKMhLGXmwQOd3fFK5gH5nfoWwofSP4f1dMaargrPVysLJY3wxyROB6tcHuHMPItXrZ3Os2U8XNPjj4bmpcULOus0ZcLOYnaIL4hJSalsNVn8VksrSPfzxtH0EqnOjK3vdLGP8A+Ri/WtxappOAV8kfcbPd6zTNW85IooXmIH/B4LfmDmj3LBLnZ4piRa9XadvcI+KKtj6KcDzL2hn0PK7az1CxrxzOMovxOduLS8pP1WpIxlujDzcs+obFCPH4Q6X80bXH8y9G6a03TE/DdSy1RHRtBQOcD5F0xjx7+Uoqqm12+f1FxpJGOP41LWMlYR45AIKnFV6Pfl0t3uUYAyGfARk+QcH/AOpXdKnYy5qS+JoTqXMd0/gesLdMUv8A7pYpqpw6Guqi5v8AJjDP0/Oq77pXa4wi20zBFA45+CUcIiY7HdzWAc5/fOyfNWWa/wCnaU/tK2VNW4dDVS4H0Mx+lUtfrq/T0hoqWWG30p6xUkQiB9+Op8zuvf0q1t9ufkeLo3Fbs+JklbTRWen9bdqltOcbQNIdK7+KNmj3/MCsYvOqaqeN9JQNdSU7hhxDvbkHg4+Hl08Qsee+aVxdI5z3E5JcckqTWEnJG60rrV61ZcMOUTZoafCm+Ko+J/L4B7b3Hmyc9cnK9o2ABDG4Xq0DCqmWAwNk8I9yN1AwGUFIpJkYGhPCMJkkMoJTDco5CUyBZQTthSLCkW79CmRgWUBHzIwUAFJPHikUAs74TS3ympAFLKCkgHlLm8kHokgHzeSEkICkQUIWIBMdEkLIDTCQQoBJXLTljueobnHa7PSuqq2QOcyFpALg0ZOM+X6FaycLPfR8c78K1tcD0iqP6CReFzVdGjKouxN/A9aMOsqKHeTbwg4h9tM1H8pn61Qah4b600/bDc7xYKulo2vDDMQC1pPQEjp866yjmLdzu5Xa3V0ZikpquKOppJ2GKeCVgeyVh2LXNOxBHiuNp9K6nEuOHIu5aLHHqy5nBz43DbHReS6K418E46Kkk1LoqJ9TawC6poyC+Sj889XR+fUd/Fc/1VO6J5a9pBHiuutbylcw46byimrW86MuGRTJgA9c/MljBXnI7tlbe6PE2DZOEmvrvbqe5UWnaiajqIw+KVrmYc07gjfKq7hwY4hW+0VV1rNOVEVHSRmWeQub7LB1PXK6Y4PzOZw00813T4DF/NCynWtUHcKdXsJwBZanf+IuMXSSs7xUFBYzjOS7elxjR4+LsPn1I3leQkBv2+c4XpWkeveQe6pHvJIb5rsU8opO02LS8HeI1TBHUQ6YqpIpWB7Htc3DgRkEb9CCF7DgtxKzvpSsx/Cb+tdbaZl9Vpu1MGNqGD+jaroyZ7zhoyfABcLV6WV1NxjTXLx/gv4aPBpNy+Rx3FwS4kOP9itWPe5v617P4GcRwARpmoPuLf1rsRkk4yPVu/kr1ikqD0jefmXg+l9Z/gXx/gzWjwX4jjB/A7iV/wDKtYfdy/rXmeBvE1x9nSVb/m/rXbTXVBxmJ/8AJU/WzM/tbx8yyXS6s/8Ar+b/AGIekR/uOH3cCuKG+NH1x+dv61ZNX8L9baTtn3S1BYp7fSl/IHzOaOZ3gBld8V15jtdvnuNdM2npKeMyTSybNY0DJJXEnHXiXWcRdUGpD5IrTSZioacno35bu3Mf/LoArrSNXutQm06eIrd5/g0Lu0p0FzllmsOU9FmWl+F+uNT0Da+w2KevpXf2yF7XAdeu+3Q/QVh8pxnHdZVwz4g6g0HeI7hZ6t7WZ/ZYDuyUeDm9D0H0DouhruqoN0+b8TQpqLl6zwi+u4F8VQcDR1xOfAD9atGruGOutJW5txv+nK+gpHu5BNIz2c42BI6fOuxeF3Fa262tIq6OdsNZG3NRSPd7TD4jxb5/SPHNai60l0pJ7Zc6WCro6hhjngnYHskadiCCuQl0or0KvBXpYxv++xb/AGSpx4qcsnzUdG9pwQVEA+C6J48cDzY4ptRaNEtbYg0vqKY5dNRd9+vNH++6jv4nQU0BYTkbrrLa6p3EFOm8plTUpypy4ZLmUYYSvWKIucGtaXE9ABlVNJSTVMzIaeJ8sjzhrGDJJW0dE6do7K5lbWBk9wHtAHdkB8vF3n0HmrzTdMq31ThguXa+4qtQ1CnZU3KXN93aY7ScLtbVFNFUR2GUxyNDmfsjBsfEE5yqocJNd4B+9+bB7iRn2ltCkub3uGXlx8zuVi3EHiX9z4nWuxTNfWOHLLONxF5N8T59veuhvuj1pY0esq1fJY5v5nNW2u313XVKlRXnnkvPka11Jp+6adrRRXanFPPjPJztc4e/BOPcrY3qh80s73SzSOkle4ue9x3JPVeE0nKNlx0nF847HZQzjmZ3o3hxq7V1vdX6ess1wpmSerfJG5uGuxnByQskl4B8TREHx6ZqHuO3KHMz+lbV9CWpdHoK7AnP7fHX+Cui7fVc1Q1oI6ri7/pFVt7t0VDkmlv5F1S09Spcedz5o3Oint9dPRVUZjngkdFKw9WuacEfMQqULJ+KLQ3iDqEf9Z1Of8q5YwuuhLiWSqlFReCQGVftMaR1JqWQssViuFxwcF0EDnNB/hDYLOvRt4c02uNSTVt2Y59ntvK6ePJHr3u+LHkbgHBJx2BXZtMaanpYqKhp4qamhaGxQwMEcbGjoGgbfmXP6r0hpWM+qSzI3rXT51oqT5I4ng4I8SnNB+9KsA8ywfm5sqrZwM4iOH9jNU0+Zb+tdpRPfy8waSPIL0b64nmEbse5UUuldVv2F8f4N9aXFfiOKzwL4iYwNM1WfeP1pfgI4kHcaZqfLcLtthl+Q76F6tfKNyx30IulNV/g+f8AA+zUu04mg9HviZI3mOnntHg6Vg/1rwquAHFCI4bpWok/gyx/rXcfr5WDLgQFpX0puLT9J6ZOmbNU8t9ucTmucw+1TQEYLvJztwPpW5Za5dXNZU409/ruPGrZwpxy2ca3Klmoa6ajqGhs0LyyQBwIDh1GQqU9VKR5ccuJJPUlQXZR5FPLDfIaAo5RlZEDKSROUKQNGySEA9kKOUICkygFJMLEDQkUBSB5QSjGySMCeVn/AKPZxxPoneEFR/QvWvnLPOAruTiPSH+8T/0L1p6h/S1PJmzZr7+PmdNtm5tx+lEVyp23h9qM4FY2BtQIjsXxuz7bfEZBB8MHO2CbWyflbnmAPitSekHd6206/wBOXO21ElPUR2eJzXscQciebH6F880zT1e1JUtnjkdRe3Po8VLxOlLHfZaGVron4PiFrnjVwaodQUk+p9C04jqRmSrtkbevcvhHl1LO2chWrhZxDo9XwGila2lvTBzPib8WYdyzz78v0dFsa23qahkaY5SHDzSlO60i44WuXaux+JE6dK+p5T5nFdwpX08r2PBaWkggjcK3O3fhdZ8W+HNt4gtnvlijhodUEc0tPkMhuHiRnZsp+YOP77c8s3qgqLbcpaKsp5aeohk5JI5G8rmOGxBB3ByvoFjfUrukp03+5zNxbSoT4ZHaHDSQQ6BsULj0oYf5gVZxFuQh4Vaw9rY2iVn0lo/1rHtK1XqNL2hmdm0EH9G1UfEqtL+F+qW560AHX+/RL51QTlfqX/t+p1FZYtn5HJc7sucqdu8zfevaVeUX/vDPevqTWEcfHnJHddjqSLNb256UkI/0bVjXHmqmi4S3WrppXRVFNNTyRSNOC0l/Kfd1VbQ1bY7dSDmxinj/AJgXq6sgnpZqWuoqOvpJgBJT1cDZo3YOR7LgR13Xyi2nGjdqpNck+Z2VWEpUcR3wcsU3FPiLTMa2n1fd42N+KBOdlU/hl4o4x9+14I/w5XR/3J0mdzonSvu+5EI/2VJln0j1+8jS+PO1RfqXU/bmmf8Ah+SKf7Lu/wC/5nM8/FniRO0tm1hdng9Q6bIVmqdY6oqHF895q3k9y5dZG0aS/wDkjS31VF+pe0Vo0c1w5tD6V+e0Qn/ZWS13T1tR+SJ+y7v+/wCZx/JeLtVxvjmrah7HfGHN1VMW4GANv+OvmumuNV20jpHSoZbtG6SbdbgCym/qPTkxNB3kwW9ugz1PuXMr3AnIV/p9zTuqXWU4cK+GfEq7qlOlPgm8s8ZBleJGFUuCg5i3jWKzTt+udgukNxtNVLS1MTgWvY7H/H/quouFPFOi1XQtpax7KS8R/Gizhsv75nn4j3Yzvjkwtwdl60s8sE7JYXuZIw5aWnBBVXqelUr+GJcpdjN20vZ28s7o71tl8mglbLHIWlvQg/SFqLjPwmpL1DUah0RSMguJJfU2mLAbL3L4B2PQmPp3b3CpOEuurlqW3SMudJMZaRgDqwD2JfIns7qfPcrYMFwcx4fkhw6b7jz964ihVutHuHHPLtXgdFUpUb6lxbM560xTUluofXUJL6hw5al728ssTuhYW9WDO2e/luFd6eYyPxzNaAMuJIAA758lmfFy02uop6zWcVZBZr5AznklcMw3DbHI9u/7I4DGce0c8w3Lxoi932troBBFG6lgeA57AT7Z69e4746L7bonSu2nYqVOOGuzvZ801LQK8bpqUs57S9ax1g/9kttnmcGfFlqGnd/YhvgP0rDGNLn87sknxSDCdz1XswYaqu7vK13UdSq/IsbW0pWtNQprzDo3AVNOclVLiqWb4y02bR1T6HVQIdB3QeNcP5oW+7XXD4XH7X4w/SubPRYqPUaKuAH41YCf5K3PQXACeM5/GC+Wa1F/aM2u9fodhZxzbLyON+JkvrdfageDsbnU/wBK5YvLJytPirzrSQyatvMnyrhO76ZHKwT5yvptH2EcnU9o7H9GKOntvCak9TJzSVdTLUTb7tcQ1mM9ejGnH77PdbNrayq+59U6gbHJWinkNMx3xXy8h9W0+Rdyg+9cu+jbryloI5dL3GobCJ5fXUr3nDefla0tJ8w1uPNvmugRWOaQRnmHgvmmsUKlC/lOouWc+aOqtHCrQSg+w46qOJPEGO8VNadT3WKtkefWuMzg7IPTfw8OyrY+NHFaJnKzW94A/wAKuq6q2aauFS+rumlNPV1VIcyT1FrhfI8+LnFuXHzOSvL7gaJ5sfeJpT6ng+yr9a7p7XOjz8kV8tMum/aOUKni1xLqs+v1hdpM+MyttTrrWlQ3E9/rpB++fldkN09ofvoTSf1PB9lTGntDj/8AImk/ns1P9lSte09f9PyRH2Zd/wB3zOJ336/Tu/ZLhUOPv/UvKR1TK/1lS50j8AcxOcDsF3Q3TXDyeH1NRoPS4B6mG2RQu+ZzAHD6Vh+ueA2ltQUEs2jXutVyY3LKaWUvglPyeZ2XMJ7EkjPXA3Gzb9IbCVRQS4Pd+x4VdOuIxy3k5FO6grrqG0VlludRbq+nfT1NPI6OWN4wWOB3BVqXSReVyKtpp8wQQhLJKzRAFNJHRSAygpJ5QBhCMoQFGmEu6YWIBNCEAJFNJARcs34HHHECmP8AeJ/6J6wcrOOBoJ4iUbB3hn/oXrUv/wClqeTNmz/54+ZvZ8jyCAfmWsPSbp3MuGmKkg4ktPID48szz/tLbbKbvjZa89K2LkptFt2J+AT5P/ari+j9T/eJd+ToNWX3Bo+3VdTQVkVZSTyQVELw+OSN2HNcDkEFdC8OOI9LquFlBc5GUl9bs055Y6vzHg/xHft125zeFKCR8UrZInuY9py1zTggrsr6wpXkOGe/eUFrdzt5ZWx12+pmp5CC54cNt+qsWvNK2ziFTE1j4aHUcUYbTXJwIZU4GGx1Hj4Nk6jYOyOmI8L+ItNefVWTU08cFdgMpq1+zZiNgyQ9j4O8eu3TZFbSOgeWOac4BI8lxLjcaTX+uZ0q6m/pZ/yU1E6opLfSUE7DHLT00UT2n8VzY2gj6QVa+IFQXcOtSMJ60bR/po1XuBJ2Jz+nzVr1rEXcPtSbcx+Ag+7ErF4WeHdQl3yM7hYoSXgc3v6LxZtM33r1kXkwZnaB8oL6S9jj47nWlPVF1LS/4vEP8wKi1ff5tP6TrL3BCypfSviBikJALXOxnIRCHCkpiP8Am8f8wJV1qoL9YbjZLnVVVHHWCIieCmbM5pY8O+K57P0/MvmVuqPpCdX2c8zsKvH1Pqb4MBpOOwY7NTphso8G1hb/ALKuTPSBtIbh2hpHHx+6h/8ADXmOCukcnOq759Tw/wC8JjgppF3TVl9+p4f94XRSo6FPm0vi/wByo4tSfeKTj/bz/W9Fuae3Ncif9hWqp46175S6HT9IxvZrpnO/RhXZ3BXSLT/ZZffqaH/eFKPgxo9u51XfSf8A6PD/ALwphS0OOyXxZDnqL5czUmqr/cNS32e7XB37JL7LWA+zGwdGjwAVqIwt8RcHdHBufvpv5d/9Kh/8dYJxW0vpbSr6ajtN5uNwuEg55456ZkTYW9vivdueuDj86vLS/tKjVKi0+RX1ravH16iMBSIynlSa0kbDKsDVPPk7lZpw/wBBzXmRtxuYlprU09Rs+oPyWZ7eLuwzsTsb9w24cSV8DL1fYXx0uxp6YnlfP5nwZ2887dDjaLqZxAj5GxsY0Na1gwGNAwAB2AXOanrcaTdKi8y7WXFjpsp4nU2I21tNQ0MNBRQMp6aAYijjGGt8T7z3PVU2otSW+wUZqbnOYs59TGBl8p8APDPft57BWbWuqrfpSkc2fE1e4fsNO12D/Ccew/T+daJ1Deq6+XF9fcZzLK47Do1g7NaOwCqdO0id5Prqr9Xv7Wbt5fwt48FPc3dZrJXa2rob7rYuhtrMPt9qaSOZp/HfjoDgfvnbdAFs/U2idN8R7FDQVEdNbLrSReroK2OINDWgezFIG9Y/Du3O2firnbhtxFmtEsFtvTpam2NOGEbyQZ68ue2d+XIGcnIJLlvi0XNjmQ1tHURy08m8ckZy142yR03xjrv0zuo1OV5Y1oyhyitsbfDvJs429zScZc29/M5x1rpW76Tv09mvVG6mqosEDq2Rp6PYejmnsQsecMHPZdr3m26f4h6dFm1O1zXRBxpK2MAzUrnDctz1ae7TgHHbYrlviboG96GvL6G6wtfBIS6lrYgfU1LM/Gaf0g7g9V0WlaxS1CHdJbop72wnay7495hT1TS9VVSbKll6lXJoLbJv/wBHWb1Oiqs5xzVZ/mhbOoq4mriAP4wytU8Bc/eXNj/nR/QFsm2sca2HbcvGPpXzTVo5vZ+Z2Fmn6NE5e1X/AGTXYf8ATZ/57lZJxsrxqp2dTXU/9Nm/pCrU4ZX0an7COSl7TKZjnxvDmuIcDsVsLSHF3VlghjpzUNr6aPAbHUjmwPAHqB5ZwsY0xp6u1DeYbZQQl8su5J6MaOrj4ALdX4CNKGMOGrr1nvi0xEfN+zrQv61kvUuce82rWncP1qSZ4wekVTtjAqNGiV/ymXAtH0chXo70jbeW4Gh3g+P3SP8A4acfAbSzuusLz9Txf7wvU8ANLYz9+N4+qI/94VHKjoLfPHxZvqWpZ7S3VPpFSOaRT6UjjPbnqy7/AGQqCT0hL4T+x2SgHvc4q/s4BaVJw7WF38v6kRj/AL9P8AOku+r7z81pi/8AHWUaehR7F8w3qT7z04ccZqnUOo6e0XW3RU76lwjhkgJxznZoIJ7kgbeOSt2UF2fSyc/MRy+a1TpbhhpPSdziuVDU3K51sRBjkq2siYw+IY0u37jLuoWbRyOc/lZnnO2O+VzurK0lWXoi5dvmWtj13V/fmovS8ZRya6tt3pWtZJc7Y2SpAPWVkj4+b52sZ84K0ieqzvjnqCC+65kFJL6ymoYW0kbgcglpcXkeXM5ywJfQNLjUjaU1U3wjmLtxdaXDsBQgpBWBrDyhCEAIQhACEIQFInlJCxAwmophAGUiU8IIUgi7osv4P3Sgsut6W5XOobT0sUczXvcCcF0T2jYAk7uHQFYgeiQJAwMfQvKtSVanKnLZ8jOlUdOakuw6rtuu9EVRaBqWhjB6+sbIz9LQtf8ApO6gsV8qNMssVzpq+OkopI5XQuyGuLwcFaVySd9yV6DYKmsdAo2dx10JN77+JYXWqVLil1ckRIyoOb4L1wkfBX2CryeYcQRhbQ4fcVK63spbRqDmrLdEeRk2f2aFvgD3A8CtY8uSqyhtF0r2ukt1sratrThxhgdIAfA4BWtc2tK6punVWUe9C4nRlxQZ0Mde6Hccsv8AAAflQTA/zFR6k1npKfSF+oqW+001TV0DooWCOQczudpxlzAOgPdaPOl9TAZOn7r7vgcn2VRVFHV0M5graaamlaATHKwscO4OCqml0et6U1OMnyN+pq1WpFxaPKQ5K84v6+3cDfqV7xQyzTMhijfLI9waxjG5c4nYAAdSV6XO2V9tlEddRVFJK5vMGTxOY7G4zggbbdVfFWnh5OgrfrjRZpYI5tQUzHxxMY4GGXAIaAd+THUK5N1poVrOY6mos+AZLn+YuarfQXG5yOjoaGpq3tHMWwQmQgeOB0VNOyWGV0crHMewkOa4bg+BXN1OjNtN545FxDWqsFjCOpKXWmhap3IzVFBG7++MlYPpLFdIb7ost5jrGxg+Bnd9lcoW+2XK5Fwt9BV1haMuEELn8vvwFWferqcD+x28Y/xKT9S8ZdFLd7TfyM1rtX+1HTlVqLRUTva1fZz/AAZHO/Q1Wyq1poiI4++ehOPkslP6GLm+usl5t0Imr7VX0kROA+endG3Phk91byHZwCsodFbeO838iJa5Vf4UdGah4haWobRNWWy6QXCrY3MMDWSM5nHYZLmjYdTjdaFuVfVXOvnuFbIZKid5e9x7k/6vJVNFpjUczGvZYLq9jxlr20chDh2IONwqmfSuo4YjJJYLs1jRlzjRSANHidlcWGmUbFPq932lfd3tS69rkix4Wy+FlPoO2zsueqb5RSVsbuaCjMMskTMbhzy1ha456N6eOei1jOSBjPXqqi2Wm63Jj3W+21lYIyOcwQOkDc9M4G3dbVzR6+DhxNZ7jxo1OqkpYydUN1toSQmSPVNuPNuS71jT38WhYZxG4n2W10oj0zVQ3KslBHrAw+rh8CQ4DmPluPHK0o/TWo2MfK+xXNjGDJc6kkaAPE5GytvqiBhw3VFQ6NW1Kopyk5Y7GWVXWatSHClgnX1NTX1T6usmfNPK4ue97iS4nuV4Fmy942FzgxoJcdgAMnKvA0nqZw/seuxP+JSfZXRJJLCKltt5Zj2OUhZdoHW9dpur9TJzVNtkdmWncen75p7FY/cbbWUExgrqSelmAyWTRljseODuqENIJWFalCtBwmsozpVZU5cUWdP2riLpAlnJqCnhcQDyyRyNI8iQ0j86y6u17wtvWlZLFqu9UFZQykOxHzmSJ/Z7CG5a4fn6HIXI9HYL9XU7amjs1wqIHZ5ZY6V72nHgQCEqnT99pYDPWWivpom9ZJqd7Gjw3IAVBHo1QhUVSnOSa8SzlrFScOCcUy8a9tdmtl6kZp6+QXm1vy6nqGtcx4HTlewgEOH0HseuMWlVQWlg5e/50U1JVVtQKeippqmd2eWOJhe4464A3XRrkvEqXzeTbPBzVWnLHpeSkvF0ipZnzF7GmOR5x/FacLO7fxJ0M2shL9QQhrZASfg83TP8BczV9LVUVS6mq6eammZ8aOVha5ufEHdRgaXOGScDdUlxoNvXqurNvLLGnqlSnBQSWC86kkhn1BcpqeRskMlXK+N7ejml5II+ZW9nx2jIGSOp2z2/Or5SaV1HV0YrKWxXWop3AkSxUkj2keRAIKsNfFLE8skYWOBwQR08ldRXCkkVzeXk3jw4vfD/AEhavg/3fp33GpaPhs3qZTg/IYQwjlHiDud+mFnNHrbRc7wY9UW0A/Lc9mPpaFyY1rnOwG5J6ABXYaW1M4ZFgu3L1z8Dkx/NVDddH6N1N1JzeS0oatUox4YxR1qNQ6LMfP8AfjYx5fCd/wBCtlbrzRFKSHartz8fIEj/AOawrlqp03qGmp31M9kucMLBzOkfSyNa0eJJGAFaiXdN1qR6KW6fObPZ63V7jqeTifoXtqKHP+Lz/wDhrz/CjofGPvgi/wD68/2Fy3ujfwXuui9p3y+P8Hm9Zr9y+B03XcWNEwRc7LnLVEfiwUz+b/PDR+da81lxhrLjTS0NgpX0EcjSx873ZlLTsQMbNyNj1yCtUjmK9YmnqVs22g2dCXFhy83k8a2qV6scZwexOdznPfdIpboV4Vo8pqGd1LKAYQllGUA8oCXZGUJHlCWUICmQhCxAJjokhASQkE1IERle1FSS1Unq4W8zwCcZA2+deW/ZRDntfzNJB8lMcZ9Yh57C5ssdyJ9mD/PaqmPTd4eNqQu/jD9as7amoYQWzSD3OVRHdrowYjuFU3+DM4LYXo/ama7jX/C18C7N0jqBw5m26XHvH614VumrzR0slXU0L44I8c78ghuemcHKpPu7fMY+69cPL17v1rzluFdURls9ZUSh3UPkJB/Opm7ZL1U8+4RVxn1mse8pX7dl0Z6IdxkotNamMRHr3Txeq5unP6uXlz8+Fzk9bb4B1zqW0XWH17IWTTsBc4gAHkkwTnbqR1WobKNiDiRx1kJe3RVJyjqfUn5/7YtIcWL/AH7Uutqq4aloYqG6RtZTzwxtLQ0saGgYJODhozus7NTxZjY1rdRaeIP99oifp5c/nWuuIFJeqXUkz9QzwT3GqayolkhkY5rudoLXZZ7O4I6ICl0FNy670+SOl0pif8q1dlcZtPaf4pW42Oqq6aj1DR0vwygmeN2se9zPaxuY3OjcDjJacHHY8V6PeY9Y2aRvVtfAR/lGraXGPVV2tWttJ6itdU6KqjsezgdnD4ZVBzXDu0jII8CgMu9EOlqNJ8U9SWy80j6Wqp6H1Ukbux9Y05B6EHqCFoniA0ffzfiDkfdKox/lHLozR+t7TqG3t1BHDCy4tg+C1O/7Kxuc+rd8puRlp8D45A50197Wtr5tjNyqD/pHIC8cJeJV64bXGurbNBSTyVkLYpBUAkAA52weq6f0Nxmvd64K37V9ZT0Iu1C6c08TI3CMtjjjdhwzk7l2/uXFL24W6+GNe+PgxfLfkBs1LcX9f+jj9SAtPFPjbqXiLp1lkvNBbYIYp2zMfTsc12QCO5O261a/AIxkb/QvQgjOV4u+OEB3FdNX63snCzSx0BZ4btVinhjqInxl3I31Wc7EdwPpWCap4u8c4NPVzrxoqho7f6kx1Mxp3YYx/sZzz7fGx7yqCv1BqWXRVtptJXOhoa6FsLX/AAqSFrXR+rdnHrQR15Om6xW60/F28W+e13C/2aspatoZLBHVUgMgDg4D2QD1aD8yYBpWdoyehwum/QkuDaCxawfzNDny0jWBwyM8s35s4XMc5znC3d6MNw+BW66RiYxS1Fxoo2OBwWn9kAOx7c2fmUgyHTfpN8R62+0lK3TlurGzTNYYKeGQPfk9iHHdW70yLPpyi1barrZY4aarucEkldBFgNLmFobLgbAuy4EjqWZ65VZoHjXW6guxs90a6mfIAIBHUPIlPdhyTuR092O61dxho75T6wnqr1WyXBtUOekqyMMliHQADZpbnBaOhz4qAYfQOBuVM04wZmg/SF2Px7406j4e/cOOxUtvqBXMlEpqWOcQWerAxgjHxyuMaXPw6HH90H6V0lxF4nV+l6WgkpqeOsZUT1EZD5HN5ORsR2x484+gIDLrVqhnGvgjqCbWthp6Kot8E81DXMYWt52Qufzxl24ALQHb4IdjquP5uVp2PQ9Qti634xan1baZLRL6uhopRiZkJc50oznlJd2zjp4LW82+w7qQdZ8LNaV2ivRX+61pjglrqQukZHM0lrg6pDSCBv0cV6cHOP2stY6wpdO3jTdBLb6lr21MkELh6pvKcl3MSC3bGD1ysE4f6tqdN8GfhVEOeejpnShnOW84NSG4JG4HtZ+YK/cP+KdZrG3VlJPcH2q6RtcY3l7pmRj8WQNcTzBp+MPA9CoBqr0hLRaLLxZvVDY4o4KFro5GRRjDYnPja9zAOwDiRjt07Kv9FCobBx4sUzgC1jKgkf8AYvWC6vp7xS6irob46SS4etJne93MZCd+fPcHOQemFf8AgHW/c7ihRVeQPV09Sf8AQvQF89Kx0VTxyv8APFs15gIH/YRq2+jzQ2G48WrHSaijhkoPWOkMc2OSSRrSY2uB+MC8NGDse+2VDjxVtr+JVdWN6SwUzv8AQMWOaGsxvuqKOgFcyhY5/NJOTgsaNzyjIy/GzRkZJGSBuAOwuJeteNlm1W4aT01brjp2FrBCyFnO9w5RzBwDg4EHOwGFzX6QGt7lrvWLK66abhsNRTQNhkhEAZM93VzpHEBzie2dgOndZ5a6/jRp+tFDSaltd2pMgMkraqLPL2z63llb7voyrZ6TF6t91prKyc08t5i5vWSRN3EWAcEn2uUuOWg4/GON0Bpeyta+90DHDLXVMYI8i4LufinrniHZbbY4uHmnYLvHJA4VfrIi8x8rY+TuMZy/x6Lhe0HlvlC4dRUxn/OC6c1vqHWtTT0MWjrtbqKWKWVlSKqSBuW8sfIR60HuH9EBaeKnFPjRNoW42vVmkaK22quj+DTT/By0jm6AHnODt4dlzg5m+fHdbh1rDxSvVhrYtQ32019DAw1UsUVRTc5DATn2AHHAzstQvOD5ICvtWnbtdYHT2+idNE13I4gj42M43PmFXs0PqZx9m0yn3Fv61YIqiqhZyxVErBnOGPIGfm9yqae9XmnOYLrWxfwJ3D/Wtmn1GPXznwweE1Xz6jXzL394eqm4zZqj/N/Wov0fqGFwElue0+bm/rVufqfUj28rr9dCP8bf+tUUtfcJ3c09bUynxfK5x/OVm3bLZP5GMVdP2mvmVVzoai31HqKqL1cmM8pIO3zKjRzOcBzuc4+JKFrS4c+qe0U0uYIQhQSCEikhOCSEBCDIIRlCDJToQhYkgEIQpAwmhCkhgnybA7YKEKHyTI7RY7FZXwzsNBfbtc4Li2Ux0tmrqyP1bgP2SKBz2Z8RkDIQheV7mlSbiZU8OaTMWcAenQIDdhv1Qhe6XqcXjghHm8qqt94utuY5lvuVZSNccuEE7mAn3AoQsCVsVX306kLgTqC6kg53rJD/AK1TV1dW18oqK+rnqpsBvPNIXuAHQZO+EIUgpY5pYKlk8Ejo5Y3BzHsOC0g5BB7FVNzudyubon3Kuqq18TPVxunmdIWNyXcoLicDLiceJKEKAFquVxtsxlt9dVUcjhgvgmdGSPDLSEqmaaoqHz1Er5ZZHFz3vcS5xO5JJ3JQhSRkp5FXUN8vNPRPoKe610NI9rmvgjqHtjcHDDgWg4IIQhCSmcfJeEnXIQhQC6R6p1LHG2KPUF1Yxg5WtbWSAAeAAK9I9Vaoc4A6ju+B2+GyfrQhAWuTcKptV6u9rY+O23Oto2vcHObBO6MOI6EgHfCEKWCiY98crZY3uY9py1wOCCO+Vdbjfb3doWx3S73CuYw8zG1FS+QNPiA4ndCEIZa+ZzJA9uzgcg+CrrhdrrdGxtuVyrKwRElgqJ3SBhOMkcxOM4HTwCEJgZKUDG6hLsMoQgKuO83ZttNtbcqwURHKacTu9WRnmxy5x13VPRVlVR1DaikqJaeZvxZInljh7iN0IUElXcrlcbm9s1yrqmtlawMbJUSmRwaDkDLiTjJO3mfFUtBW1lvrG1VDVT0s7cgSQyFjgDsRkEHcIQpwQVNfXVtwnNVX1dRV1DgA6WeQveQBgbnfYAD5lRF5a/mHUdD4IQmBkukOqdSxQtghv91jhb8WNlZI1o+YHCo3SyTOdJK9z5HnLnOOS4+JKEJgZPDnfFO2SNzmva4Oa5pwQQrr992qgf7JLwP/AN9J9pCEwBP1LqOpZJFUX66yxyNLXsfWSFr2kYIIzgjHZW/CEI+SD2Ki20NRca2GipI/WTzPEbG5Ay4nA3K9obRWzGs9XED8CHNUe0PZHMG+O+57IQs4LJrVq0oSaXgQfa6plrZc3RgUr5jA1/MPjhocRjr0I7IuNuqrf6j4VEGeviE0ftA5aeh2QhZSWD0jJvkUwQhC8+89ELCMoQgGCkhCGSGEHohCGJFCEID/2Q==" alt="Nexis Enterprise" style="width:54px;height:54px;border-radius:50%;object-fit:cover;border:2px solid var(--gold);box-shadow:0 0 12px rgba(255,209,102,0.35);">
+    <div>
+      <div class="header-title">Nexis Enterprise</div>
+      <div class="header-sub">INVENTORY &amp; SALES MANAGER</div>
+    </div>
+  </div>
+  <div id="driveStatus" onclick="openDriveModal()">
+    <span class="dot"></span>
+    <span id="driveLabel">Connect Drive</span>
+  </div>
+</div>
+
+<!-- SIDEBAR + MAIN LAYOUT -->
+<div class="app-layout">
+
+<!-- ════ SIDEBAR NAV ════ -->
+<nav class="sidebar" id="sidebar">
+
+  <div class="nav-group-label">Stock</div>
+  <div class="tab active" id="tab-inventory" onclick="showTab('inventory', this)">
+    <span class="tab-icon">📦</span>
+    <span class="tab-label">Inventory</span>
+  </div>
+  <div class="tab" id="tab-lowstock" onclick="showTab('lowstock', this)">
+    <span class="tab-icon">🔴</span>
+    <span class="tab-label">Low Stock</span>
+    <span class="tab-badge" id="lowStockBadge">0</span>
+  </div>
+
+  <div class="nav-group-label">Sales</div>
+  <div class="tab" id="tab-sales" onclick="showTab('sales', this)">
+    <span class="tab-icon">💸</span>
+    <span class="tab-label">Daily Sales</span>
+  </div>
+  <div class="tab" id="tab-customer" onclick="showTab('customer', this)">
+    <span class="tab-icon">🧾</span>
+    <span class="tab-label">Customer Sale</span>
+  </div>
+  <div class="tab" id="tab-receipts" onclick="showTab('receipts', this)">
+    <span class="tab-icon">📂</span>
+    <span class="tab-label">Receipts</span>
+  </div>
+
+  <div class="nav-group-label">Analytics</div>
+  <div class="tab" id="tab-reports" onclick="showTab('reports', this)">
+    <span class="tab-icon">📊</span>
+    <span class="tab-label">Reports</span>
+  </div>
+
+  <div class="sidebar-footer">
+    <div id="driveStatus" onclick="openDriveModal()" style="display:flex;align-items:center;gap:8px;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);cursor:pointer;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);transition:all 0.2s;" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--text)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
+      <span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--warn);transition:background 0.3s;flex-shrink:0;"></span>
+      <span id="driveLabel">Connect Drive</span>
+    </div>
+  </div>
+</nav>
+
+<!-- ════ MAIN CONTENT ════ -->
+<div class="main-content">
+
+<!-- ════════════ INVENTORY TAB ════════════ -->
+<div id="inventory" class="section active">
+  <div class="panel">
+    <div class="panel-title">➕ Add / Update Product</div>
+
+    <!-- Edit mode banner -->
+    <div id="editBanner">
+      ✏️ Editing: <strong id="editingName" style="color:var(--accent)"></strong> &nbsp;—&nbsp; fill fields below and click Save Changes.
+      <button class="btn-ghost" style="margin-left:auto;padding:4px 12px;font-size:11px;" onclick="cancelEdit()">✕ Cancel</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="field"><label>Product Name</label><input id="name" placeholder="e.g. Mineral Water"></div>
+      <div class="field"><label>Add Quantity</label><input id="qty" type="number" placeholder="e.g. 50" min="0"></div>
+      <div class="field"><label>Selling Price (KES)</label><input id="price" type="number" placeholder="e.g. 50" min="0"></div>
+      <div class="field"><label>Cost Price (KES)</label><input id="cost" type="number" placeholder="e.g. 30" min="0"></div>
+      <div class="field" style="grid-column:1/-1;">
+        <label>Product Image (optional)</label>
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <label for="imgInput" style="display:flex;align-items:center;gap:8px;padding:9px 18px;background:var(--surface2);border:1px dashed var(--border);border-radius:8px;cursor:pointer;font-size:13px;color:var(--muted);transition:border-color 0.2s;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+            📷 Choose Image
+          </label>
+          <input id="imgInput" type="file" accept="image/*" style="display:none;" onchange="previewImage(this)">
+          <div id="imgPreview" style="display:none;position:relative;">
+            <img id="imgThumb" style="width:64px;height:64px;border-radius:8px;object-fit:cover;border:2px solid var(--accent);">
+            <button onclick="clearImage()" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:var(--warn);color:#fff;border:none;font-size:11px;padding:0;line-height:20px;cursor:pointer;">✕</button>
+          </div>
+          <span id="imgNote" style="font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;">No image selected</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode hint -->
+    <div id="modeHint" style="font-size:12px;color:var(--muted);margin-bottom:12px;font-family:'Space Mono',monospace;">
+      💡 Tip: Click a row to load it for editing. Qty entered is <em>added</em> to existing stock.
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="addBtn">Add New Item</button>
+      <button class="btn-gold" id="saveEditBtn" style="display:none;" onclick="saveEdit()">💾 Save Changes</button>
+      <button class="btn-danger" onclick="deleteSelected()">🗑 Delete Selected</button>
+      <button class="btn-ghost" onclick="clearForm()">✕ Clear</button>
+    </div>
+
+    <div class="search-row">
+      <input id="searchBox" placeholder="🔍 Search product...">
+      <button class="btn-ghost" onclick="searchItem()">Search</button>
+      <button class="btn-ghost" onclick="render()">Reset</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Image</th><th>Product</th><th>Stock</th><th>Sell Price</th><th>Cost Price</th><th>Margin</th><th>Action</th></tr></thead>
+        <tbody id="inventoryTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ SALES TAB ════════════ -->
+<div id="sales" class="section">
+  <div class="panel">
+    <div class="panel-title">🛒 Record a Sale</div>
+
+    <!-- Sale Edit Banner -->
+    <div id="saleEditBanner" style="display:none;background:linear-gradient(135deg,#1a1a2e,#16213e);border:1px solid var(--accent2);border-radius:10px;padding:12px 18px;margin-bottom:14px;font-size:13px;color:var(--accent2);font-family:'Space Mono',monospace;align-items:center;gap:10px;">
+      ✏️ Editing sale — make changes and click <strong>Update Sale</strong>.
+      <button class="btn-ghost" style="margin-left:auto;padding:4px 12px;font-size:11px;" onclick="cancelSaleEdit()">✕ Cancel</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="field" style="position:relative;">
+        <label>Product</label>
+        <input id="saleSearchInput" placeholder="Type to search product..." autocomplete="off" oninput="onSaleSearch()" onfocus="onSaleSearch()">
+        <div id="saleDropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:200;background:var(--surface);border:1px solid var(--accent);border-radius:8px;max-height:260px;overflow-y:auto;margin-top:4px;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></div>
+        <input type="hidden" id="saleName">
+      </div>
+      <div class="field"><label>Qty to Sell</label><input id="saleQty" type="number" placeholder="Qty" min="1"></div>
+      <div class="field"><label>Date</label><input id="saleDate" type="date"></div>
+    </div>
+
+    <div id="productInfo" style="display:none;" class="info-cards">
+      <div id="productImgCard" style="display:none;"><img id="productInfoImg" style="width:60px;height:60px;border-radius:8px;object-fit:cover;border:2px solid var(--accent);"></div>
+      <div class="info-card"><div class="label">📦 In Stock</div><div class="value" id="infoStock">—</div></div>
+      <div class="info-card"><div class="label">💰 Sell Price</div><div class="value" id="infoPrice">—</div></div>
+      <div class="info-card"><div class="label">🏷️ Cost Price</div><div class="value" id="infoCost">—</div></div>
+      <div class="info-card"><div class="label">📈 Profit/unit</div><div class="value" id="infoMargin">—</div></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="recordSaleBtn" onclick="recordSale()">✅ Record Sale</button>
+      <button class="btn-gold" id="updateSaleBtn" style="display:none;" onclick="updateSale()">💾 Update Sale</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+      <div class="panel-title" style="margin-bottom:0;">📋 Sales Records</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-family:'Space Mono',monospace;color:var(--muted);cursor:pointer;user-select:none;">
+          <input type="checkbox" id="todayOnly" checked onchange="renderSales()" style="width:15px;height:15px;accent-color:var(--accent);">
+          Today only
+        </label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Product</th><th>Qty</th><th>Sell Price</th><th>Profit</th><th>Actions</th></tr></thead>
+        <tbody id="salesTable"></tbody>
+      </table>
+    </div>
+    <div class="profit-bar">
+      <div class="label">TOTAL PROFIT</div>
+      <div class="amount">KES <span id="profit">0.00</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ CUSTOMER SALE TAB ════════════ -->
+<div id="customer" class="section">
+
+  <!-- Customer Info -->
+  <div class="panel">
+    <div class="panel-title">👤 Customer Details</div>
+    <div class="form-grid">
+      <div class="field"><label>Customer Name</label><input id="custName" placeholder="e.g. John Kamau"></div>
+      <div class="field"><label>Phone (optional)</label><input id="custPhone" placeholder="e.g. 0712 345 678"></div>
+      <div class="field"><label>Receipt Date</label><input id="custDate" type="date"></div>
+      <div class="field"><label>Receipt No.</label><input id="custReceiptNo" placeholder="Auto-generated" readonly style="opacity:0.6;cursor:not-allowed;"></div>
+    </div>
+  </div>
+
+  <!-- Add Items to Cart -->
+  <div class="panel">
+    <div class="panel-title">🛒 Add Items to Cart</div>
+    <div class="form-grid">
+      <div class="field" style="position:relative;">
+        <label>Search Product</label>
+        <input id="custSearchInput" placeholder="Type to search..." autocomplete="off" oninput="onCustSearch()" onfocus="onCustSearch()">
+        <div id="custDropdown" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:200;background:var(--surface);border:1px solid var(--accent);border-radius:8px;max-height:260px;overflow-y:auto;margin-top:4px;box-shadow:0 8px 24px rgba(0,0,0,0.5);"></div>
+        <input type="hidden" id="custProductName">
+      </div>
+      <div class="field"><label>Quantity</label><input id="custQty" type="number" placeholder="1" min="1" value="1"></div>
+      <div class="field" style="justify-content:flex-end;align-items:flex-end;">
+        <button class="btn-primary" onclick="addToCart()">➕ Add to Cart</button>
+      </div>
+    </div>
+
+    <!-- Cart Table -->
+    <div id="cartEmpty" style="text-align:center;padding:32px;color:var(--muted);font-family:'Space Mono',monospace;font-size:12px;">
+      Cart is empty — search and add products above.
+    </div>
+    <div class="table-wrap" id="cartTableWrap" style="display:none;">
+      <table>
+        <thead><tr><th>Product</th><th>Unit Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
+        <tbody id="cartTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Cart Summary -->
+    <div id="cartSummary" style="display:none;margin-top:16px;">
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+        <div style="display:flex;gap:16px;align-items:center;font-family:'Space Mono',monospace;font-size:13px;">
+          <span style="color:var(--muted);">SUBTOTAL</span>
+          <span id="cartSubtotal" style="color:var(--text);min-width:120px;text-align:right;">KES 0.00</span>
+        </div>
+        <div style="display:flex;gap:16px;align-items:center;font-family:'Space Mono',monospace;font-size:13px;">
+          <span style="color:var(--muted);">DISCOUNT</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input id="discountAmt" type="number" placeholder="0" min="0" style="width:90px;padding:5px 8px;font-size:12px;" oninput="updateCartTotals()">
+            <select id="discountType" style="padding:5px 8px;font-size:12px;" onchange="updateCartTotals()">
+              <option value="flat">KES</option>
+              <option value="pct">%</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:16px;align-items:center;font-family:'Space Mono',monospace;font-size:16px;border-top:1px solid var(--border);padding-top:10px;margin-top:4px;">
+          <span style="color:var(--gold);font-weight:700;">TOTAL</span>
+          <span id="cartTotal" style="color:var(--gold);font-weight:700;min-width:120px;text-align:right;">KES 0.00</span>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-top:18px;justify-content:flex-end;">
+        <button class="btn-ghost" onclick="clearCart()">🗑 Clear Cart</button>
+        <button class="btn-gold" onclick="generateDraftReceipt()">📋 Draft Receipt</button>
+        <button class="btn-success" onclick="finalizeReceipt()">✅ Finalize &amp; Save Sale</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ RECEIPT MODAL ════════════ -->
+<div id="receiptModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;color:#111;border-radius:12px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;padding:0;font-family:'Space Mono',monospace;">
+
+    <!-- Receipt Print Area -->
+    <div id="receiptPrintArea" style="padding:28px 28px 18px;">
+
+      <!-- Header -->
+      <div style="text-align:center;margin-bottom:18px;border-bottom:2px dashed #ccc;padding-bottom:16px;">
+        <img id="receiptLogo" style="width:64px;height:64px;border-radius:50%;object-fit:cover;margin-bottom:8px;">
+        <div style="font-size:20px;font-weight:700;letter-spacing:1px;color:#111;">NEXIS ENTERPRISE</div>
+        <div style="font-size:10px;color:#666;margin-top:2px;">INVENTORY &amp; SALES</div>
+        <div style="font-size:10px;color:#666;margin-top:8px;" id="receiptContact"></div>
+      </div>
+
+      <!-- Receipt Meta -->
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:16px;">
+        <div>
+          <div><strong>Receipt No:</strong> <span id="rReceiptNo"></span></div>
+          <div><strong>Date:</strong> <span id="rDate"></span></div>
+        </div>
+        <div style="text-align:right;">
+          <div><strong>Customer:</strong> <span id="rCustName"></span></div>
+          <div id="rPhoneWrap"><strong>Phone:</strong> <span id="rCustPhone"></span></div>
+        </div>
+      </div>
+
+      <!-- Items -->
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+        <thead>
+          <tr style="border-bottom:1px solid #ddd;">
+            <th style="text-align:left;padding:6px 4px;color:#333;">Item</th>
+            <th style="text-align:center;padding:6px 4px;color:#333;">Qty</th>
+            <th style="text-align:right;padding:6px 4px;color:#333;">Price</th>
+            <th style="text-align:right;padding:6px 4px;color:#333;">Total</th>
+          </tr>
+        </thead>
+        <tbody id="receiptItems"></tbody>
+      </table>
+
+      <!-- Totals -->
+      <div style="border-top:1px dashed #ccc;padding-top:10px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;color:#555;">
+          <span>Subtotal</span><span id="rSubtotal"></span>
+        </div>
+        <div id="rDiscountRow" style="display:flex;justify-content:space-between;margin-bottom:4px;color:#e53935;">
+          <span>Discount</span><span id="rDiscount"></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:700;border-top:2px solid #111;padding-top:8px;margin-top:6px;">
+          <span>TOTAL</span><span id="rTotal"></span>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div style="text-align:center;margin-top:22px;padding-top:14px;border-top:2px dashed #ccc;font-size:10px;color:#888;">
+        <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:4px;">Thank you for your purchase!</div>
+        <div>Goods once sold are not returnable.</div>
+        <div style="margin-top:6px;">— Nexis Enterprise —</div>
+      </div>
+    </div>
+
+    <!-- Modal Action Buttons (not printed) -->
+    <div id="receiptActions" style="padding:14px 28px 20px;display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid #ddd;background:#f9f9f9;border-radius:0 0 12px 12px;">
+      <div id="draftBanner" style="width:100%;background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:8px 12px;font-size:11px;color:#856404;font-family:'Space Mono',monospace;display:none;">
+        ⚠️ DRAFT — This receipt is a preview only. Stock has NOT been deducted and this sale has NOT been recorded.
+      </div>
+      <button onclick="printReceipt()" style="flex:1;padding:11px;background:#111;color:#fff;border:none;border-radius:8px;font-family:'Space Mono',monospace;font-size:12px;cursor:pointer;font-weight:700;">🖨 Print</button>
+      <button id="finalizeFromReceiptBtn" onclick="finalizeFromReceipt()" style="flex:1;padding:11px;background:#06d6a0;color:#0a0a0f;border:none;border-radius:8px;font-family:'Space Mono',monospace;font-size:12px;cursor:pointer;font-weight:700;display:none;">✅ Finalize Sale</button>
+      <button onclick="closeReceipt()" style="flex:1;padding:11px;background:#fff;color:#111;border:2px solid #ddd;border-radius:8px;font-family:'Space Mono',monospace;font-size:12px;cursor:pointer;">✕ Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ RECEIPT HISTORY TAB ════════════ -->
+<div id="receipts" class="section">
+  <div class="panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+      <div class="panel-title" style="margin-bottom:0;">📂 Receipt History</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <input id="receiptHistorySearch" placeholder="🔍 Search by name/receipt no..." style="width:240px;" oninput="renderReceiptHistory()">
+        <button class="btn-danger" onclick="clearReceiptHistory()" style="padding:8px 14px;font-size:12px;">🗑 Clear All</button>
+      </div>
+    </div>
+    <div id="receiptHistoryEmpty" style="text-align:center;padding:50px;color:var(--muted);font-family:'Space Mono',monospace;font-size:13px;">
+      No finalized receipts yet. Complete a customer sale to see it here.
+    </div>
+    <div class="table-wrap" id="receiptHistoryWrap" style="display:none;">
+      <table>
+        <thead><tr><th>Receipt No.</th><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Action</th></tr></thead>
+        <tbody id="receiptHistoryTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ RECEIPT HISTORY VIEW MODAL ════════════ -->
+<div id="receiptHistoryModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:1100;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;color:#111;border-radius:12px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;padding:0;font-family:'Space Mono',monospace;">
+    <div id="receiptHistoryPrintArea" style="padding:28px 28px 18px;"></div>
+    <div style="padding:14px 28px 20px;display:flex;gap:10px;border-top:1px solid #ddd;background:#f9f9f9;border-radius:0 0 12px 12px;">
+      <button onclick="printHistoryReceipt()" style="flex:1;padding:11px;background:#111;color:#fff;border:none;border-radius:8px;font-family:'Space Mono',monospace;font-size:12px;cursor:pointer;font-weight:700;">🖨 Print</button>
+      <button onclick="closeHistoryReceipt()" style="flex:1;padding:11px;background:#fff;color:#111;border:2px solid #ddd;border-radius:8px;font-family:'Space Mono',monospace;font-size:12px;cursor:pointer;">✕ Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ LOW STOCK TAB ════════════ -->
+<div id="lowstock" class="section">
+  <div class="panel">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+      <div class="panel-title" style="margin-bottom:0;">🔴 Low Stock Items</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="font-size:12px;font-family:'Space Mono',monospace;color:var(--muted);">Threshold:</span>
+        <input id="lowStockThreshold" type="number" value="5" min="1" style="width:70px;padding:6px 10px;font-size:13px;" oninput="renderLowStock()">
+      </div>
+    </div>
+    <div id="lowStockEmpty" style="display:none;text-align:center;padding:40px;color:var(--muted);font-family:'Space Mono',monospace;font-size:13px;">
+      ✅ All items are well stocked!
+    </div>
+    <div class="table-wrap" id="lowStockTableWrap">
+      <table>
+        <thead><tr><th>Image</th><th>Product</th><th>Stock</th><th>Sell Price</th><th>Cost Price</th><th>Action</th></tr></thead>
+        <tbody id="lowStockTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ REPORTS TAB ════════════ -->
+<div id="reports" class="section">
+  <div class="panel">
+    <div class="panel-title">📆 Generate Report</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>Date Range</label>
+        <select id="reportRange">
+          <option value="7">Last 7 Days</option>
+          <option value="30">Last 30 Days</option>
+          <option value="90">Last 90 Days</option>
+        </select>
+      </div>
+      <div class="field" style="justify-content:flex-end;">
+        <button class="btn-primary" onclick="generateReport()">Generate Range</button>
+      </div>
+      <div class="field"><label>Specific Date</label><input type="date" id="specificDate"></div>
+      <div class="field" style="justify-content:flex-end;">
+        <button class="btn-ghost" onclick="generateDateReport()">Generate Daily</button>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:8px;">
+      <button class="btn-success" onclick="exportReportToXLSX()">⬇️ Download .xlsx</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Product</th><th>Qty</th><th>Sell Price</th><th>Profit</th></tr></thead>
+        <tbody id="reportTable"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ TOAST ════════════ -->
+</div><!-- /main-content -->
+</div><!-- /app-layout -->
+
+<!-- Mobile sidebar toggle -->
+<button class="sidebar-toggle" id="sidebarToggle" onclick="toggleSidebar()">☰</button>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<div id="toast"></div>
+
+<!-- ════════════ GOOGLE DRIVE MODAL ════════════ -->
+<div id="driveModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeDriveModal()">✕</button>
+    <h3>☁️ Google Drive Sync</h3>
+    <p>Sync your inventory &amp; sales across devices using a Google Drive file. Your data is stored in a JSON file in your Drive.</p>
+
+    <div id="driveSetupPanel">
+      <div class="steps">
+        1. Go to <strong>Google Cloud Console</strong> → APIs &amp; Services → Credentials<br>
+        2. Create an <strong>OAuth 2.0 Client ID</strong> (Web App)<br>
+        3. Add this page URL to Authorized JS Origins<br>
+        4. Enable <strong>Google Drive API</strong> in your project<br>
+        5. Paste your Client ID below and click Authorize
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label>Google OAuth Client ID</label>
+        <input id="clientIdInput" placeholder="xxxx.apps.googleusercontent.com" style="font-family:'Space Mono',monospace;font-size:11px;">
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="authorizeGoogleDrive()">🔑 Authorize with Google</button>
+        <button class="btn-ghost" onclick="closeDriveModal()">Cancel</button>
+      </div>
+    </div>
+
+    <div id="driveConnectedPanel" style="display:none;">
+      <div class="info-cards" style="margin-bottom:16px;">
+        <div class="info-card"><div class="label">Status</div><div class="value" style="color:var(--green);font-size:13px;">✅ Connected</div></div>
+        <div class="info-card"><div class="label">File</div><div class="value" style="font-size:11px;font-family:'Space Mono',monospace;" id="driveFileName">erick_enterprise_data.json</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="syncToDrive()">⬆️ Save to Drive</button>
+        <button class="btn-ghost" onclick="fetchFromDrive()">⬇️ Load from Drive</button>
+        <button class="btn-danger" onclick="disconnectDrive()">Disconnect</button>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:12px;">Data auto-saves to Drive whenever you add inventory or record a sale.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ──────────── DATA ────────────
+let inventory = load('inv') || [];
+let sales = load('sales') || [];
+let selectedName = null;
+let editingName = null;
+
+// ──────────── GOOGLE DRIVE ────────────
+let gAccessToken = localStorage.getItem('g_access_token') || null;
+let gFileId = localStorage.getItem('g_file_id') || null;
+let gClientId = localStorage.getItem('g_client_id') || '';
+const DRIVE_FILENAME = 'erick_enterprise_data.json';
+
+function load(key){ try{ const d=JSON.parse(localStorage.getItem(key)); return Array.isArray(d)?d:null; }catch(e){ return null; } }
+function save(){
+  if(!Array.isArray(inventory)) inventory=[];
+  if(!Array.isArray(sales)) sales=[];
+  localStorage.setItem('inv', JSON.stringify(inventory));
+  localStorage.setItem('sales', JSON.stringify(sales));
+  render();
+  autoSyncToDrive();
+}
+
+// ──────────── INIT ────────────
+(function init(){
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('saleDate').value = today;
+  document.getElementById('addBtn').addEventListener('click', addItem);
+  if(gClientId) document.getElementById('clientIdInput').value = gClientId;
+  updateDriveUI();
+  render();
+  // Check if we came back from OAuth redirect
+  handleOAuthCallback();
+})();
+
+// ──────────── TABS ────────────
+function showTab(tabId, el){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  el.classList.add('active');
+  if(tabId==='sales') populateSaleDropdown();
+  if(tabId==='lowstock') renderLowStock();
+  if(tabId==='customer') initCustomerTab();
+  if(tabId==='receipts') renderReceiptHistory();
+  closeSidebar();
+}
+
+function toggleSidebar(){
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarOverlay').classList.remove('open');
+}
+
+// ──────────── RENDER ────────────
+function render(list=inventory){
+  renderInventory(list);
+  renderSales();
+  // Always update low stock badge
+  const threshold = parseInt((document.getElementById('lowStockThreshold')||{value:'5'}).value) || 5;
+  const low = inventory.filter(x => x.qty <= threshold);
+  const badge = document.getElementById('lowStockBadge');
+  if(badge){ badge.textContent = low.length; badge.className = 'tab-badge' + (low.length > 0 ? ' show' : ''); }
+  if(document.getElementById('lowstock') && document.getElementById('lowstock').classList.contains('active')) renderLowStock();
+}
+
+function renderInventory(list){
+  const body = document.getElementById('inventoryTable');
+  body.innerHTML = '';
+  list.forEach(x=>{
+    const margin = x.price - x.cost;
+    const marginPct = x.cost > 0 ? ((margin/x.cost)*100).toFixed(0)+'%' : '—';
+    const row = document.createElement('tr');
+    if(x.qty < 5) row.classList.add('low-stock');
+    if(x.name === selectedName) row.classList.add('selected');
+    if(x.name === editingName) row.classList.add('editing-row');
+    const imgCell = x.image
+      ? `<td><img src="${x.image}" style="width:44px;height:44px;border-radius:6px;object-fit:cover;border:1px solid var(--border);"></td>`
+      : `<td><div style="width:44px;height:44px;border-radius:6px;background:var(--surface2);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted);">📦</div></td>`;
+    row.innerHTML=`
+      ${imgCell}
+      <td><span style="font-weight:600;">${x.name}</span>${x.qty<5?'<br><span class="badge badge-warn">LOW STOCK</span>':''}</td>
+      <td>${x.qty}</td>
+      <td>KES ${x.price.toFixed(2)}</td>
+      <td>KES ${x.cost.toFixed(2)}</td>
+      <td><span class="badge badge-green">${marginPct}</span></td>
+      <td>
+        <button class="tbl-btn edit" onclick="loadEditRow('${x.name}')">Edit</button>
+      </td>`;
+    row.onclick=(e)=>{
+      if(e.target.tagName==='BUTTON') return;
+      selectedName = x.name;
+      document.querySelectorAll('#inventoryTable tr').forEach(r=>r.classList.remove('selected'));
+      row.classList.add('selected');
+    };
+    body.appendChild(row);
+  });
+}
+
+function renderSales(){
+  const body = document.getElementById('salesTable');
+  body.innerHTML = '';
+  let total = 0;
+  const todayOnly = document.getElementById('todayOnly') && document.getElementById('todayOnly').checked;
+  const today = new Date().toISOString().slice(0,10);
+  const list = todayOnly ? sales.filter(s => s.date === today) : sales;
+
+  if(!list.length){
+    body.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px;font-family:'Space Mono',monospace;font-size:12px;">${todayOnly ? 'No sales recorded today yet.' : 'No sales on record.'}</td></tr>`;
+    document.getElementById('profit').textContent = '0.00';
+    return;
+  }
+
+  list.forEach((s, idx)=>{
+    const realIdx = sales.indexOf(s);
+    total += s.profit;
+    const row = document.createElement('tr');
+    row.innerHTML=`
+      <td>${s.date}</td>
+      <td>${s.name}</td>
+      <td>${s.qty}</td>
+      <td>KES ${(s.sellPrice||0).toFixed(2)}</td>
+      <td style="color:var(--green)">KES ${s.profit.toFixed(2)}</td>
+      <td style="display:flex;gap:6px;">
+        <button class="tbl-btn edit" onclick="loadSaleEdit(${realIdx})">Edit</button>
+        <button class="tbl-btn" style="border-color:var(--warn);color:var(--warn);" onclick="deleteSale(${realIdx})">Delete</button>
+      </td>`;
+    body.appendChild(row);
+  });
+  document.getElementById('profit').textContent = total.toFixed(2);
+}
+
+function renderLowStock(){
+  const threshold = parseInt(document.getElementById('lowStockThreshold').value) || 5;
+  const low = inventory.filter(x => x.qty <= threshold);
+  const body = document.getElementById('lowStockTable');
+  const empty = document.getElementById('lowStockEmpty');
+  const wrap = document.getElementById('lowStockTableWrap');
+
+  // Update badge
+  const badge = document.getElementById('lowStockBadge');
+  if(badge){ badge.textContent = low.length; badge.className = 'tab-badge' + (low.length > 0 ? ' show' : ''); }
+
+  body.innerHTML = '';
+  if(!low.length){
+    empty.style.display = 'block';
+    wrap.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  wrap.style.display = 'block';
+
+  low.sort((a,b)=>a.qty-b.qty).forEach(x=>{
+    const row = document.createElement('tr');
+    const imgCell = x.image
+      ? `<td><img src="${x.image}" style="width:44px;height:44px;border-radius:6px;object-fit:cover;border:1px solid var(--border);"></td>`
+      : `<td><div style="width:44px;height:44px;border-radius:6px;background:var(--surface2);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted);">📦</div></td>`;
+    row.innerHTML = `
+      ${imgCell}
+      <td><span style="font-weight:600;">${x.name}</span></td>
+      <td><span style="color:${x.qty===0?'var(--warn)':'var(--gold)'};font-weight:700;">${x.qty === 0 ? '⚠ OUT OF STOCK' : x.qty + ' left'}</span></td>
+      <td>KES ${x.price.toFixed(2)}</td>
+      <td>KES ${x.cost.toFixed(2)}</td>
+      <td><button class="tbl-btn edit" onclick="showTab('inventory',document.getElementById('tab-inventory'));loadEditRow('${x.name}')">Restock</button></td>`;
+    body.appendChild(row);
+  });
+}
+
+// ──────────── ADD / EDIT ITEM ────────────
+function addItem(){
+  const name  = document.getElementById('name').value.trim();
+  const qty   = parseInt(document.getElementById('qty').value) || 0;
+  const price = parseFloat(document.getElementById('price').value) || 0;
+  const cost  = parseFloat(document.getElementById('cost').value) || 0;
+
+  if(!name){ toast('Enter a product name','error'); return; }
+  if(qty <= 0){ toast('Enter a valid quantity (> 0)','error'); return; }
+  if(price <= 0 || cost <= 0){ toast('Enter valid prices','error'); return; }
+
+  const existing = inventory.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(existing){
+    existing.qty   += qty;
+    existing.price  = price;
+    existing.cost   = cost;
+    existing.image  = pendingImage || null;
+    toast(`Updated "${name}" — stock now ${existing.qty}`, 'success');
+  } else {
+    inventory.push({ name, qty, price, cost, image: pendingImage || null });
+    toast(`Added "${name}" to inventory`, 'success');
+  }
+  save();
+  clearForm();
+}
+
+function loadEditRow(name){
+  const item = inventory.find(x=>x.name===name);
+  if(!item) return;
+  editingName = name;
+  document.getElementById('name').value  = item.name;
+  document.getElementById('qty').value   = '';
+  document.getElementById('price').value = item.price;
+  document.getElementById('cost').value  = item.cost;
+
+  // Show existing image if any
+  if(item.image){
+    pendingImage = item.image;
+    document.getElementById('imgThumb').src = item.image;
+    document.getElementById('imgPreview').style.display = 'block';
+    document.getElementById('imgNote').textContent = 'Current image';
+  } else {
+    clearImage();
+  }
+
+  document.getElementById('editBanner').classList.add('show');
+  document.getElementById('editingName').textContent = name;
+  document.getElementById('addBtn').style.display = 'none';
+  document.getElementById('saveEditBtn').style.display = 'inline-block';
+  document.getElementById('modeHint').innerHTML = '📝 <em>Qty entered will be <strong>added</strong> to existing stock. Leave at 0 to only update prices.</em>';
+
+  render();
+  document.getElementById('name').scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+function saveEdit(){
+  const name  = document.getElementById('name').value.trim();
+  const addQty = parseInt(document.getElementById('qty').value) || 0;
+  const price  = parseFloat(document.getElementById('price').value) || 0;
+  const cost   = parseFloat(document.getElementById('cost').value) || 0;
+
+  if(!name){ toast('Product name required','error'); return; }
+  if(price <= 0 || cost <= 0){ toast('Enter valid prices','error'); return; }
+
+  const item = inventory.find(x=>x.name===editingName);
+  if(!item){ toast('Item not found','error'); return; }
+
+  // Update fields
+  item.price = price;
+  item.cost  = cost;
+  if(addQty > 0) item.qty += addQty;
+  // Always sync image — null means the user removed it, so we must clear it too
+  item.image = pendingImage || null;
+
+  // Handle rename
+  if(name !== editingName){
+    const conflict = inventory.find(x=>x.name.toLowerCase()===name.toLowerCase() && x.name!==editingName);
+    if(conflict){ toast('Another product with that name already exists','error'); return; }
+    item.name = name;
+    // Update sales records too
+    sales.forEach(s=>{ if(s.name===editingName) s.name=name; });
+  }
+
+  toast(`Saved "${item.name}"${addQty>0?' — stock now '+item.qty:''}`, 'success');
+  cancelEdit();
+  save();
+}
+
+function cancelEdit(){
+  editingName = null;
+  document.getElementById('editBanner').classList.remove('show');
+  document.getElementById('addBtn').style.display = 'inline-block';
+  document.getElementById('saveEditBtn').style.display = 'none';
+  document.getElementById('modeHint').innerHTML = '💡 Tip: Click a row to load it for editing. Qty entered is <em>added</em> to existing stock.';
+  clearForm();
+  render();
+}
+
+function clearForm(){
+  ['name','qty','price','cost'].forEach(id=>document.getElementById(id).value='');
+  clearImage();
+}
+
+// ──────────── IMAGE HANDLING ────────────
+let pendingImage = null;
+
+function previewImage(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    pendingImage = e.target.result;
+    document.getElementById('imgThumb').src = pendingImage;
+    document.getElementById('imgPreview').style.display = 'block';
+    document.getElementById('imgNote').textContent = file.name;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearImage(){
+  pendingImage = null;
+  document.getElementById('imgInput').value = '';
+  document.getElementById('imgPreview').style.display = 'none';
+  document.getElementById('imgNote').textContent = 'No image selected';
+  document.getElementById('imgThumb').src = '';
+}
+
+// ──────────── SALE EDIT / DELETE ────────────
+let editingSaleIdx = null;
+
+function loadSaleEdit(idx){
+  const s = sales[idx];
+  if(!s) return;
+  editingSaleIdx = idx;
+  document.getElementById('saleSearchInput').value = s.name;
+  document.getElementById('saleName').value = s.name;
+  document.getElementById('saleQty').value = s.qty;
+  document.getElementById('saleDate').value = s.date;
+  onProductSelect(s.name);
+  document.getElementById('saleEditBanner').style.display = 'flex';
+  document.getElementById('recordSaleBtn').style.display = 'none';
+  document.getElementById('updateSaleBtn').style.display = 'inline-block';
+  document.querySelector('#sales .panel').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function cancelSaleEdit(){
+  editingSaleIdx = null;
+  document.getElementById('saleEditBanner').style.display = 'none';
+  document.getElementById('recordSaleBtn').style.display = 'inline-block';
+  document.getElementById('updateSaleBtn').style.display = 'none';
+  document.getElementById('saleQty').value = '';
+  document.getElementById('saleName').value = '';
+  document.getElementById('saleSearchInput').value = '';
+  document.getElementById('saleDropdown').style.display = 'none';
+  document.getElementById('productInfo').style.display = 'none';
+}
+
+function updateSale(){
+  if(editingSaleIdx === null) return;
+  const name = document.getElementById('saleName').value;
+  const qty  = parseInt(document.getElementById('saleQty').value) || 0;
+  const date = document.getElementById('saleDate').value;
+  if(!name || qty <= 0 || !date){ toast('Fill all fields correctly','error'); return; }
+
+  const item = inventory.find(x=>x.name===name);
+  if(!item){ toast('Item not found in inventory','error'); return; }
+
+  const old = sales[editingSaleIdx];
+  // Restore old stock, then deduct new qty
+  if(old.name === name){
+    const diff = qty - old.qty;
+    if(item.qty < diff){ toast('Not enough stock. Available: ' + (item.qty + old.qty),'error'); return; }
+    item.qty -= diff;
+  } else {
+    // Product changed — restore old item's stock
+    const oldItem = inventory.find(x=>x.name===old.name);
+    if(oldItem) oldItem.qty += old.qty;
+    if(item.qty < qty){ toast('Not enough stock. Available: ' + item.qty,'error'); return; }
+    item.qty -= qty;
+  }
+
+  const profit = (item.price - item.cost) * qty;
+  sales[editingSaleIdx] = { date, name, qty, sellPrice: item.price, profit };
+  toast('Sale updated!', 'success');
+  cancelSaleEdit();
+  save();
+}
+
+function deleteSale(idx){
+  if(!confirm('Delete this sale record?')) return;
+  const s = sales[idx];
+  // Restore stock
+  const item = inventory.find(x=>x.name===s.name);
+  if(item) item.qty += s.qty;
+  sales.splice(idx, 1);
+  toast('Sale deleted and stock restored','success');
+  save();
+}
+
+function deleteSelected(){
+  if(!selectedName){ toast('Click a row to select it first','error'); return; }
+  if(!confirm(`Delete "${selectedName}" from inventory?`)) return;
+  inventory = inventory.filter(x=>x.name!==selectedName);
+  selectedName = null;
+  toast('Item deleted','success');
+  save();
+}
+
+// ──────────── SEARCH ────────────
+function searchItem(){
+  const val = document.getElementById('searchBox').value.toLowerCase();
+  renderInventory(inventory.filter(x=>x.name.toLowerCase().includes(val)));
+}
+
+// ──────────── SALES ────────────
+function populateSaleDropdown(){
+  // No-op: search is now live; just refresh product info if one was already selected
+  const name = document.getElementById('saleName').value;
+  if(name) onProductSelect(name);
+}
+
+function onSaleSearch(){
+  const query = document.getElementById('saleSearchInput').value.toLowerCase().trim();
+  const dd = document.getElementById('saleDropdown');
+  const results = query
+    ? inventory.filter(x => x.name.toLowerCase().includes(query))
+    : inventory.slice();
+
+  if(!results.length){
+    dd.innerHTML = '<div style="padding:12px 16px;color:var(--muted);font-size:13px;">No products found</div>';
+    dd.style.display = 'block';
+    return;
+  }
+
+  dd.innerHTML = results.map(x => {
+    const outOfStock = x.qty === 0;
+    const imgHtml = x.image
+      ? `<img src="${x.image}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;">`
+      : `<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">📦</div>`;
+    return `<div onclick="${outOfStock ? '' : `selectSaleProduct('${x.name.replace(/'/g,"\\'")}');`}"
+      style="padding:10px 14px;cursor:${outOfStock?'not-allowed':'pointer'};display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);opacity:${outOfStock?'0.45':'1'};transition:background 0.15s;"
+      onmouseover="if(!${outOfStock}) this.style.background='var(--surface2)'"
+      onmouseout="this.style.background=''">
+      ${imgHtml}
+      <span style="font-size:14px;flex:1;">${x.name}</span>
+      <span style="font-size:11px;font-family:'Space Mono',monospace;color:${outOfStock?'var(--warn)':'var(--accent2)'};">
+        ${outOfStock ? 'OUT OF STOCK' : 'Stock: ' + x.qty}
+      </span>
+    </div>`;
+  }).join('');
+  dd.style.display = 'block';
+}
+
+function selectSaleProduct(name){
+  document.getElementById('saleSearchInput').value = name;
+  document.getElementById('saleName').value = name;
+  document.getElementById('saleDropdown').style.display = 'none';
+  onProductSelect(name);
+}
+
+function onProductSelect(name){
+  if(!name) name = document.getElementById('saleName').value;
+  const info = document.getElementById('productInfo');
+  if(!name){ info.style.display='none'; return; }
+  const item = inventory.find(x=>x.name===name);
+  if(!item){ info.style.display='none'; return; }
+  document.getElementById('infoStock').textContent = item.qty;
+  document.getElementById('infoPrice').textContent = 'KES ' + item.price.toFixed(2);
+  document.getElementById('infoCost').textContent = 'KES ' + item.cost.toFixed(2);
+  document.getElementById('infoMargin').textContent = 'KES ' + (item.price - item.cost).toFixed(2);
+  const imgCard = document.getElementById('productImgCard');
+  if(item.image){
+    document.getElementById('productInfoImg').src = item.image;
+    imgCard.style.display = 'block';
+  } else {
+    imgCard.style.display = 'none';
+  }
+  info.style.display = 'flex';
+}
+
+// ──────────── CUSTOMER SALE ────────────
+let cart = [];
+let receiptCounter = parseInt(localStorage.getItem('receiptCounter') || '1000');
+
+function initCustomerTab(){
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('custDate').value = today;
+  receiptCounter++;
+  localStorage.setItem('receiptCounter', receiptCounter);
+  document.getElementById('custReceiptNo').value = 'NE-' + receiptCounter;
+}
+
+function onCustSearch(){
+  const query = document.getElementById('custSearchInput').value.toLowerCase().trim();
+  const dd = document.getElementById('custDropdown');
+  const results = query ? inventory.filter(x => x.name.toLowerCase().includes(query)) : inventory.slice();
+
+  if(!results.length){
+    dd.innerHTML = '<div style="padding:12px 16px;color:var(--muted);font-size:13px;">No products found</div>';
+    dd.style.display = 'block'; return;
+  }
+  dd.innerHTML = results.map(x => {
+    const outOfStock = x.qty === 0;
+    const imgHtml = x.image
+      ? `<img src="${x.image}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;">`
+      : `<div style="width:36px;height:36px;border-radius:6px;background:var(--surface2);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">📦</div>`;
+    return `<div onclick="${outOfStock ? '' : `selectCustProduct('${x.name.replace(/'/g,"\\'")}');`}"
+      style="padding:10px 14px;cursor:${outOfStock?'not-allowed':'pointer'};display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);opacity:${outOfStock?'0.4':'1'};transition:background 0.15s;"
+      onmouseover="if(!${outOfStock})this.style.background='var(--surface2)'"
+      onmouseout="this.style.background=''">
+      ${imgHtml}
+      <span style="font-size:14px;flex:1;">${x.name}</span>
+      <span style="font-size:11px;font-family:'Space Mono',monospace;color:${outOfStock?'var(--warn)':'var(--accent2)'};">
+        ${outOfStock ? 'OUT OF STOCK' : 'KES '+x.price.toFixed(2)+' · Stock: '+x.qty}
+      </span>
+    </div>`;
+  }).join('');
+  dd.style.display = 'block';
+}
+
+function selectCustProduct(name){
+  document.getElementById('custSearchInput').value = name;
+  document.getElementById('custProductName').value = name;
+  document.getElementById('custDropdown').style.display = 'none';
+  document.getElementById('custQty').focus();
+}
+
+function addToCart(){
+  const name = document.getElementById('custProductName').value;
+  const qty  = parseInt(document.getElementById('custQty').value) || 0;
+  if(!name){ toast('Search and select a product first','error'); return; }
+  if(qty <= 0){ toast('Enter a valid quantity','error'); return; }
+
+  const item = inventory.find(x => x.name === name);
+  if(!item){ toast('Product not found','error'); return; }
+
+  // Check available stock minus already in cart
+  const inCart = cart.find(c => c.name === name);
+  const alreadyInCart = inCart ? inCart.qty : 0;
+  if(item.qty < alreadyInCart + qty){
+    toast(`Only ${item.qty - alreadyInCart} more available`, 'error'); return;
+  }
+
+  if(inCart){
+    inCart.qty += qty;
+    inCart.subtotal = inCart.qty * inCart.unitPrice;
+  } else {
+    cart.push({ name, qty, unitPrice: item.price, subtotal: item.price * qty });
+  }
+
+  // Reset inputs
+  document.getElementById('custSearchInput').value = '';
+  document.getElementById('custProductName').value = '';
+  document.getElementById('custQty').value = '1';
+  document.getElementById('custDropdown').style.display = 'none';
+
+  renderCart();
+  toast(`Added ${qty}x ${name}`, 'success');
+}
+
+function removeFromCart(idx){
+  cart.splice(idx, 1);
+  renderCart();
+}
+
+function updateCartQty(idx, newQty){
+  newQty = parseInt(newQty) || 0;
+  if(newQty <= 0){ removeFromCart(idx); return; }
+  const item = inventory.find(x => x.name === cart[idx].name);
+  if(item && newQty > item.qty){
+    toast('Max stock: ' + item.qty, 'error');
+    newQty = item.qty;
+  }
+  cart[idx].qty = newQty;
+  cart[idx].subtotal = cart[idx].qty * cart[idx].unitPrice;
+  renderCart();
+}
+
+function renderCart(){
+  const body    = document.getElementById('cartTable');
+  const empty   = document.getElementById('cartEmpty');
+  const wrap    = document.getElementById('cartTableWrap');
+  const summary = document.getElementById('cartSummary');
+
+  body.innerHTML = '';
+  if(!cart.length){
+    empty.style.display = 'block';
+    wrap.style.display = 'none';
+    summary.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  wrap.style.display = 'block';
+  summary.style.display = 'block';
+
+  cart.forEach((c, i) => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td style="font-weight:600;">${c.name}</td>
+      <td>KES ${c.unitPrice.toFixed(2)}</td>
+      <td><input type="number" value="${c.qty}" min="1" style="width:60px;padding:4px 6px;font-size:13px;" onchange="updateCartQty(${i}, this.value)"></td>
+      <td style="color:var(--accent2);font-family:'Space Mono',monospace;">KES ${c.subtotal.toFixed(2)}</td>
+      <td><button class="tbl-btn" style="border-color:var(--warn);color:var(--warn);padding:4px 10px;" onclick="removeFromCart(${i})">✕</button></td>`;
+    body.appendChild(row);
+  });
+  updateCartTotals();
+}
+
+function updateCartTotals(){
+  const subtotal = cart.reduce((s, c) => s + c.subtotal, 0);
+  const discAmt  = parseFloat(document.getElementById('discountAmt').value) || 0;
+  const discType = document.getElementById('discountType').value;
+  const discount = discType === 'pct' ? (subtotal * discAmt / 100) : discAmt;
+  const total    = Math.max(0, subtotal - discount);
+  document.getElementById('cartSubtotal').textContent = 'KES ' + subtotal.toFixed(2);
+  document.getElementById('cartTotal').textContent    = 'KES ' + total.toFixed(2);
+}
+
+function clearCart(){
+  if(cart.length && !confirm('Clear entire cart?')) return;
+  cart = [];
+  document.getElementById('discountAmt').value = '';
+  renderCart();
+}
+
+// ──────────── RECEIPT HISTORY STORE ────────────
+let receiptHistory = loadReceiptHistory();
+
+function loadReceiptHistory(){
+  try { const d = JSON.parse(localStorage.getItem('receiptHistory')); return Array.isArray(d) ? d : []; }
+  catch(e){ return []; }
+}
+function saveReceiptHistory(){
+  localStorage.setItem('receiptHistory', JSON.stringify(receiptHistory));
+}
+
+// ──────────── DRAFT RECEIPT (preview only — does NOT save or deduct stock) ────────────
+let currentReceiptMode = 'draft'; // 'draft' or 'final'
+let pendingCartSnapshot = null;   // cart snapshot held for finalize-from-receipt
+
+function generateDraftReceipt(){
+  if(!cart.length){ toast('Cart is empty','error'); return; }
+  currentReceiptMode = 'draft';
+  pendingCartSnapshot = null;
+  _showReceiptModal({ isDraft: true });
+}
+
+// ──────────── FINALIZE RECEIPT (deducts stock + saves to daily sales + saves to history) ────────────
+function finalizeReceipt(){
+  if(!cart.length){ toast('Cart is empty','error'); return; }
+  // Validate stock before doing anything
+  for(const c of cart){
+    const item = inventory.find(x => x.name === c.name);
+    if(!item || item.qty < c.qty){
+      toast(`Insufficient stock for "${c.name}". Available: ${item ? item.qty : 0}`, 'error');
+      return;
+    }
+  }
+  currentReceiptMode = 'final';
+  pendingCartSnapshot = cart.map(c => ({...c}));
+  _showReceiptModal({ isDraft: false });
+  _commitSale(pendingCartSnapshot);
+}
+
+// Called when user clicks "Finalize Sale" from inside a draft receipt modal
+function finalizeFromReceipt(){
+  if(!cart.length && !pendingCartSnapshot){ toast('Cart is empty','error'); return; }
+  const snapshot = cart.map(c => ({...c}));
+  // Validate
+  for(const c of snapshot){
+    const item = inventory.find(x => x.name === c.name);
+    if(!item || item.qty < c.qty){
+      toast(`Insufficient stock for "${c.name}"`, 'error');
+      return;
+    }
+  }
+  currentReceiptMode = 'final';
+  pendingCartSnapshot = snapshot;
+  _commitSale(snapshot);
+  // Update the displayed modal
+  document.getElementById('draftBanner').style.display = 'none';
+  document.getElementById('finalizeFromReceiptBtn').style.display = 'none';
+  _saveReceiptToHistory(snapshot);
+  toast('Sale finalized and recorded! ✅', 'success');
+  _resetCartAfterFinalize();
+}
+
+function _commitSale(snapshot){
+  const date = document.getElementById('custDate').value || new Date().toISOString().slice(0,10);
+  snapshot.forEach(c => {
+    const item = inventory.find(x => x.name === c.name);
+    if(item){
+      item.qty = Math.max(0, item.qty - c.qty);
+      const profit = (item.price - item.cost) * c.qty;
+      sales.push({ date, name: c.name, qty: c.qty, sellPrice: item.price, profit });
+    }
+  });
+  save();
+}
+
+function _saveReceiptToHistory(snapshot){
+  const custName = document.getElementById('custName').value.trim() || 'Walk-in Customer';
+  const custPhone = document.getElementById('custPhone').value.trim();
+  const date = document.getElementById('custDate').value || new Date().toISOString().slice(0,10);
+  const receiptNo = document.getElementById('custReceiptNo').value;
+  const subtotal = snapshot.reduce((s,c) => s + c.subtotal, 0);
+  const discAmt  = parseFloat(document.getElementById('discountAmt').value) || 0;
+  const discType = document.getElementById('discountType').value;
+  const discount = discType === 'pct' ? (subtotal * discAmt / 100) : discAmt;
+  const total    = Math.max(0, subtotal - discount);
+
+  receiptHistory.unshift({
+    id: receiptNo,
+    date, custName, custPhone,
+    items: snapshot,
+    subtotal, discount, total,
+    savedAt: new Date().toISOString()
+  });
+  saveReceiptHistory();
+}
+
+function _resetCartAfterFinalize(){
+  cart = [];
+  renderCart();
+  document.getElementById('custName').value = '';
+  document.getElementById('custPhone').value = '';
+  document.getElementById('discountAmt').value = '';
+  initCustomerTab();
+}
+
+function _showReceiptModal({ isDraft }){
+  const custName = document.getElementById('custName').value.trim() || 'Walk-in Customer';
+  const custPhone = document.getElementById('custPhone').value.trim();
+  const date = document.getElementById('custDate').value || new Date().toISOString().slice(0,10);
+  const receiptNo = document.getElementById('custReceiptNo').value;
+
+  const subtotal = cart.reduce((s, c) => s + c.subtotal, 0);
+  const discAmt  = parseFloat(document.getElementById('discountAmt').value) || 0;
+  const discType = document.getElementById('discountType').value;
+  const discount = discType === 'pct' ? (subtotal * discAmt / 100) : discAmt;
+  const total    = Math.max(0, subtotal - discount);
+
+  // Populate fields
+  document.getElementById('rReceiptNo').textContent = receiptNo + (isDraft ? ' (DRAFT)' : '');
+  document.getElementById('rDate').textContent = formatDate(date);
+  document.getElementById('rCustName').textContent = custName;
+  if(custPhone){
+    document.getElementById('rCustPhone').textContent = custPhone;
+    document.getElementById('rPhoneWrap').style.display = 'block';
+  } else {
+    document.getElementById('rPhoneWrap').style.display = 'none';
+  }
+
+  const logoEl = document.getElementById('receiptLogo');
+  const headerLogo = document.querySelector('.header img');
+  if(headerLogo) logoEl.src = headerLogo.src;
+
+  const itemsBody = document.getElementById('receiptItems');
+  itemsBody.innerHTML = cart.map(c => `
+    <tr style="border-bottom:1px solid #f0f0f0;">
+      <td style="padding:7px 4px;">${c.name}</td>
+      <td style="padding:7px 4px;text-align:center;">${c.qty}</td>
+      <td style="padding:7px 4px;text-align:right;">KES ${c.unitPrice.toFixed(2)}</td>
+      <td style="padding:7px 4px;text-align:right;font-weight:600;">KES ${c.subtotal.toFixed(2)}</td>
+    </tr>`).join('');
+
+  document.getElementById('rSubtotal').textContent = 'KES ' + subtotal.toFixed(2);
+  if(discount > 0){
+    document.getElementById('rDiscount').textContent = '- KES ' + discount.toFixed(2);
+    document.getElementById('rDiscountRow').style.display = 'flex';
+  } else {
+    document.getElementById('rDiscountRow').style.display = 'none';
+  }
+  document.getElementById('rTotal').textContent = 'KES ' + total.toFixed(2);
+
+  // Draft vs Final UI
+  const draftBanner = document.getElementById('draftBanner');
+  const finalizeBtn = document.getElementById('finalizeFromReceiptBtn');
+  if(isDraft){
+    draftBanner.style.display = 'block';
+    finalizeBtn.style.display = 'flex';
+  } else {
+    draftBanner.style.display = 'none';
+    finalizeBtn.style.display = 'none';
+    // Save to history on finalize
+    _saveReceiptToHistory(cart.map(c => ({...c})));
+    _resetCartAfterFinalize();
+  }
+
+  const modal = document.getElementById('receiptModal');
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+// Keep old generateReceipt as alias for backward compat if needed
+function generateReceipt(){ finalizeReceipt(); }
+
+function formatDate(d){
+  if(!d) return '';
+  const [y,m,day] = d.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${day} ${months[parseInt(m)-1]} ${y}`;
+}
+
+function printReceipt(){
+  const printArea = document.getElementById('receiptPrintArea').innerHTML;
+  const win = window.open('','_blank','width=480,height=700');
+  win.document.write(`
+    <html><head><title>Receipt</title>
+    <style>
+      body { font-family: 'Space Mono', monospace; margin: 0; padding: 20px; background:#fff; color:#111; }
+      @media print { body { padding: 0; } }
+      table { width:100%; border-collapse:collapse; }
+      img { display:block; margin:0 auto 8px; }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    </head><body>${printArea}</body></html>`);
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); win.close(); }, 600);
+}
+
+function closeReceipt(){
+  document.getElementById('receiptModal').style.display = 'none';
+  document.body.style.overflow = '';
+  // If it was a draft and not yet finalized, just close — cart stays
+}
+
+// ──────────── RECEIPT HISTORY ────────────
+function renderReceiptHistory(){
+  const search = (document.getElementById('receiptHistorySearch').value || '').toLowerCase();
+  const empty = document.getElementById('receiptHistoryEmpty');
+  const wrap = document.getElementById('receiptHistoryWrap');
+  const body = document.getElementById('receiptHistoryTable');
+
+  const filtered = receiptHistory.filter(r =>
+    r.custName.toLowerCase().includes(search) ||
+    r.id.toLowerCase().includes(search)
+  );
+
+  if(!filtered.length){
+    empty.style.display = 'block';
+    wrap.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  wrap.style.display = 'block';
+  body.innerHTML = '';
+  filtered.forEach((r, i) => {
+    const realIdx = receiptHistory.indexOf(r);
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent2);">${r.id}</td>
+      <td>${formatDate(r.date)}</td>
+      <td style="font-weight:600;">${r.custName}${r.custPhone ? '<br><span style="font-size:11px;color:var(--muted);">'+r.custPhone+'</span>' : ''}</td>
+      <td style="font-size:12px;color:var(--muted);">${r.items.length} item${r.items.length!==1?'s':''}</td>
+      <td style="font-weight:700;color:var(--gold);font-family:'Space Mono',monospace;">KES ${r.total.toFixed(2)}</td>
+      <td style="display:flex;gap:6px;">
+        <button class="tbl-btn edit" onclick="viewHistoryReceipt(${realIdx})">View</button>
+        <button class="tbl-btn" style="border-color:var(--warn);color:var(--warn);" onclick="deleteHistoryReceipt(${realIdx})">Delete</button>
+      </td>`;
+    body.appendChild(row);
+  });
+}
+
+function viewHistoryReceipt(idx){
+  const r = receiptHistory[idx];
+  if(!r) return;
+
+  const logoEl = document.querySelector('.header img');
+  const logoSrc = logoEl ? logoEl.src : '';
+
+  const itemsHtml = r.items.map(c => `
+    <tr style="border-bottom:1px solid #f0f0f0;">
+      <td style="padding:7px 4px;">${c.name}</td>
+      <td style="padding:7px 4px;text-align:center;">${c.qty}</td>
+      <td style="padding:7px 4px;text-align:right;">KES ${c.unitPrice.toFixed(2)}</td>
+      <td style="padding:7px 4px;text-align:right;font-weight:600;">KES ${c.subtotal.toFixed(2)}</td>
+    </tr>`).join('');
+
+  const discountRow = r.discount > 0
+    ? `<div style="display:flex;justify-content:space-between;margin-bottom:4px;color:#e53935;"><span>Discount</span><span>- KES ${r.discount.toFixed(2)}</span></div>`
+    : '';
+
+  document.getElementById('receiptHistoryPrintArea').innerHTML = `
+    <div style="text-align:center;margin-bottom:18px;border-bottom:2px dashed #ccc;padding-bottom:16px;">
+      ${logoSrc ? `<img src="${logoSrc}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;margin-bottom:8px;">` : ''}
+      <div style="font-size:20px;font-weight:700;letter-spacing:1px;color:#111;">NEXIS ENTERPRISE</div>
+      <div style="font-size:10px;color:#666;margin-top:2px;">INVENTORY &amp; SALES</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:16px;">
+      <div>
+        <div><strong>Receipt No:</strong> ${r.id}</div>
+        <div><strong>Date:</strong> ${formatDate(r.date)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div><strong>Customer:</strong> ${r.custName}</div>
+        ${r.custPhone ? `<div><strong>Phone:</strong> ${r.custPhone}</div>` : ''}
+      </div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;">
+      <thead><tr style="border-bottom:1px solid #ddd;">
+        <th style="text-align:left;padding:6px 4px;color:#333;">Item</th>
+        <th style="text-align:center;padding:6px 4px;color:#333;">Qty</th>
+        <th style="text-align:right;padding:6px 4px;color:#333;">Price</th>
+        <th style="text-align:right;padding:6px 4px;color:#333;">Total</th>
+      </tr></thead>
+      <tbody>${itemsHtml}</tbody>
+    </table>
+    <div style="border-top:1px dashed #ccc;padding-top:10px;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;color:#555;"><span>Subtotal</span><span>KES ${r.subtotal.toFixed(2)}</span></div>
+      ${discountRow}
+      <div style="display:flex;justify-content:space-between;font-size:15px;font-weight:700;border-top:2px solid #111;padding-top:8px;margin-top:6px;">
+        <span>TOTAL</span><span>KES ${r.total.toFixed(2)}</span>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:22px;padding-top:14px;border-top:2px dashed #ccc;font-size:10px;color:#888;">
+      <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:4px;">Thank you for your purchase!</div>
+      <div>Goods once sold are not returnable.</div>
+      <div style="margin-top:6px;">— Nexis Enterprise —</div>
+    </div>`;
+
+  const modal = document.getElementById('receiptHistoryModal');
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeHistoryReceipt(){
+  document.getElementById('receiptHistoryModal').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+function printHistoryReceipt(){
+  const printArea = document.getElementById('receiptHistoryPrintArea').innerHTML;
+  const win = window.open('','_blank','width=480,height=700');
+  win.document.write(`<html><head><title>Receipt</title>
+    <style>body{font-family:'Space Mono',monospace;margin:0;padding:20px;background:#fff;color:#111;}@media print{body{padding:0;}}table{width:100%;border-collapse:collapse;}img{display:block;margin:0 auto 8px;}</style>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    </head><body>${printArea}</body></html>`);
+  win.document.close(); win.focus();
+  setTimeout(()=>{ win.print(); win.close(); }, 600);
+}
+
+function deleteHistoryReceipt(idx){
+  if(!confirm('Delete this receipt from history?')) return;
+  receiptHistory.splice(idx, 1);
+  saveReceiptHistory();
+  renderReceiptHistory();
+  toast('Receipt deleted from history','success');
+}
+
+function clearReceiptHistory(){
+  if(!receiptHistory.length){ toast('History is already empty',''); return; }
+  if(!confirm('Clear all receipt history? This cannot be undone.')) return;
+  receiptHistory = [];
+  saveReceiptHistory();
+  renderReceiptHistory();
+  toast('Receipt history cleared','success');
+}
+
+// Close receipt on backdrop click
+document.getElementById('receiptModal').addEventListener('click', function(e){
+  if(e.target === this) closeReceipt();
+});
+
+// Close history receipt modal on backdrop
+document.getElementById('receiptHistoryModal').addEventListener('click', function(e){
+  if(e.target === this) closeHistoryReceipt();
+});
+
+// Close cust dropdown on outside click
+document.addEventListener('click', function(e){
+  const inp = document.getElementById('custSearchInput');
+  const dd  = document.getElementById('custDropdown');
+  if(inp && dd && !inp.contains(e.target) && !dd.contains(e.target)) dd.style.display = 'none';
+});
+
+function recordSale(){
+  const name = document.getElementById('saleName').value;
+  const qty  = parseInt(document.getElementById('saleQty').value) || 0;
+  const date = document.getElementById('saleDate').value;
+  if(!name || qty<=0 || !date){ toast('Fill all fields correctly','error'); return; }
+
+  const item = inventory.find(x=>x.name===name);
+  if(!item){ toast('Item not found','error'); return; }
+  if(item.qty < qty){ toast('Not enough stock. Available: ' + item.qty,'error'); return; }
+
+  item.qty -= qty;
+  const profit = (item.price - item.cost) * qty;
+  sales.push({ date, name:item.name, qty, sellPrice:item.price, profit });
+
+  document.getElementById('saleQty').value = '';
+  document.getElementById('productInfo').style.display = 'none';
+  document.getElementById('saleName').value = '';
+  document.getElementById('saleSearchInput').value = '';
+  document.getElementById('saleDropdown').style.display = 'none';
+
+  toast(`Sale recorded! Profit: KES ${profit.toFixed(2)}`, 'success');
+  save();
+  populateSaleDropdown();
+}
+
+// ──────────── REPORTS ────────────
+function generateReport(){
+  const days = +document.getElementById('reportRange').value;
+  const from = new Date();
+  from.setDate(from.getDate()-days);
+  const body = document.getElementById('reportTable');
+  body.innerHTML = '';
+  const filtered = sales.filter(s=>new Date(s.date)>=from);
+  if(!filtered.length){ body.innerHTML="<tr><td colspan='5' style='color:var(--muted);text-align:center;'>No data for this period</td></tr>"; return; }
+  filtered.forEach(s=>{
+    const row=document.createElement('tr');
+    row.innerHTML=`<td>${s.date}</td><td>${s.name}</td><td>${s.qty}</td><td>KES ${(s.sellPrice||0).toFixed(2)}</td><td style="color:var(--green)">KES ${s.profit.toFixed(2)}</td>`;
+    body.appendChild(row);
+  });
+}
+
+function generateDateReport(){
+  const date = document.getElementById('specificDate').value;
+  if(!date){ toast('Select a date','error'); return; }
+  const body = document.getElementById('reportTable');
+  body.innerHTML = '';
+  const filtered = sales.filter(s=>s.date===date);
+  if(!filtered.length){ body.innerHTML="<tr><td colspan='5' style='color:var(--muted);text-align:center;'>No data for this date</td></tr>"; return; }
+  filtered.forEach(s=>{
+    const row=document.createElement('tr');
+    row.innerHTML=`<td>${s.date}</td><td>${s.name}</td><td>${s.qty}</td><td>KES ${(s.sellPrice||0).toFixed(2)}</td><td style="color:var(--green)">KES ${s.profit.toFixed(2)}</td>`;
+    body.appendChild(row);
+  });
+}
+
+function exportReportToXLSX(){
+  const rows = [];
+  document.querySelectorAll('#reportTable tr').forEach(tr=>{
+    const cells = tr.querySelectorAll('td');
+    if(!cells.length || cells[0].getAttribute('colspan')) return;
+    rows.push({ Date:cells[0].textContent, Product:cells[1].textContent, Qty:Number(cells[2].textContent), 'Sell Price':parseFloat(cells[3].textContent.replace('KES ','')), Profit:parseFloat(cells[4].textContent.replace('KES ','')) });
+  });
+  if(!rows.length){ toast('Generate a report first','error'); return; }
+  const totalProfit = rows.reduce((s,r)=>s+r.Profit,0);
+  const totalQty    = rows.reduce((s,r)=>s+r.Qty,0);
+  rows.push({ Date:'TOTAL', Product:'', Qty:totalQty, 'Sell Price':'', Profit:parseFloat(totalProfit.toFixed(2)) });
+  const ws = XLSX.utils.json_to_sheet(rows);
+  ws['!cols']=[{wch:14},{wch:22},{wch:8},{wch:14},{wch:12}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Report');
+  XLSX.writeFile(wb, 'report_' + new Date().toISOString().slice(0,10) + '.xlsx');
+}
+
+// ──────────── TOAST ────────────
+let toastTimer;
+function toast(msg, type=''){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ el.className=''; }, 3500);
+}
+
+// ──────────── GOOGLE DRIVE ────────────
+function openDriveModal(){ document.getElementById('driveModal').classList.add('open'); }
+function closeDriveModal(){ document.getElementById('driveModal').classList.remove('open'); }
+
+function updateDriveUI(){
+  const status = document.getElementById('driveStatus');
+  const label  = document.getElementById('driveLabel');
+  const setup  = document.getElementById('driveSetupPanel');
+  const conn   = document.getElementById('driveConnectedPanel');
+
+  if(gAccessToken){
+    status.classList.add('connected');
+    label.textContent = '✓ Drive Synced';
+    setup.style.display = 'none';
+    conn.style.display  = 'block';
+  } else {
+    status.classList.remove('connected');
+    label.textContent = 'Connect Drive';
+    setup.style.display = 'block';
+    conn.style.display  = 'none';
+  }
+}
+
+function authorizeGoogleDrive(){
+  const clientId = document.getElementById('clientIdInput').value.trim();
+  if(!clientId){ toast('Enter your OAuth Client ID','error'); return; }
+  localStorage.setItem('g_client_id', clientId);
+  gClientId = clientId;
+
+  const redirectUri = encodeURIComponent(window.location.href.split('?')[0]);
+  const scope = encodeURIComponent('https://www.googleapis.com/auth/drive.file');
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${redirectUri}&response_type=token&scope=${scope}`;
+  window.location.href = url;
+}
+
+function handleOAuthCallback(){
+  const hash = window.location.hash;
+  if(!hash.includes('access_token')) return;
+  const params = new URLSearchParams(hash.substring(1));
+  const token = params.get('access_token');
+  if(token){
+    gAccessToken = token;
+    localStorage.setItem('g_access_token', token);
+    window.history.replaceState(null, '', window.location.pathname);
+    updateDriveUI();
+    toast('Google Drive connected! Fetching data…','success');
+    setTimeout(()=> fetchFromDrive(), 800);
+  }
+}
+
+async function syncToDrive(){
+  if(!gAccessToken){ toast('Connect Drive first','error'); return; }
+  setDriveSyncing(true);
+  const payload = JSON.stringify({ inventory, sales });
+  try {
+    if(!gFileId){
+      // Create file
+      const meta = JSON.stringify({ name: DRIVE_FILENAME, mimeType: 'application/json' });
+      const form = new FormData();
+      form.append('metadata', new Blob([meta],{type:'application/json'}));
+      form.append('file',     new Blob([payload],{type:'application/json'}));
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+        method:'POST', headers:{ Authorization:'Bearer '+gAccessToken }, body: form
+      });
+      if(!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+      gFileId = data.id;
+      localStorage.setItem('g_file_id', gFileId);
+    } else {
+      // Update existing
+      const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${gFileId}?uploadType=media`, {
+        method:'PATCH', headers:{ Authorization:'Bearer '+gAccessToken, 'Content-Type':'application/json' }, body: payload
+      });
+      if(!res.ok) throw new Error(await res.text());
+    }
+    toast('Saved to Google Drive ✓','success');
+  } catch(e){
+    if(e.message && e.message.includes('401')){
+      handleExpiredToken();
+    } else {
+      toast('Drive save failed: ' + e.message,'error');
+    }
+  }
+  setDriveSyncing(false);
+}
+
+async function fetchFromDrive(){
+  if(!gAccessToken){ toast('Connect Drive first','error'); return; }
+  setDriveSyncing(true);
+  try {
+    // Find file if we don't have its ID
+    if(!gFileId){
+      const search = await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_FILENAME}'&fields=files(id,name)`, {
+        headers:{ Authorization:'Bearer '+gAccessToken }
+      });
+      const data = await search.json();
+      if(data.files && data.files.length){
+        gFileId = data.files[0].id;
+        localStorage.setItem('g_file_id', gFileId);
+      } else {
+        toast('No Drive data found yet. Save first.','');
+        setDriveSyncing(false); return;
+      }
+    }
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files/${gFileId}?alt=media`, {
+      headers:{ Authorization:'Bearer '+gAccessToken }
+    });
+    if(!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    if(Array.isArray(data.inventory)) inventory = data.inventory;
+    if(Array.isArray(data.sales))     sales     = data.sales;
+    localStorage.setItem('inv',   JSON.stringify(inventory));
+    localStorage.setItem('sales', JSON.stringify(sales));
+    render();
+    toast('Loaded from Google Drive ✓','success');
+  } catch(e){
+    if(e.message && e.message.includes('401')){
+      handleExpiredToken();
+    } else {
+      toast('Drive fetch failed: ' + e.message,'error');
+    }
+  }
+  setDriveSyncing(false);
+}
+
+let autoSyncDebounce;
+function autoSyncToDrive(){
+  if(!gAccessToken) return;
+  clearTimeout(autoSyncDebounce);
+  autoSyncDebounce = setTimeout(()=> syncToDrive(), 1500);
+}
+
+function setDriveSyncing(on){
+  const s = document.getElementById('driveStatus');
+  if(on){ s.classList.remove('connected'); s.classList.add('syncing'); document.getElementById('driveLabel').textContent = 'Syncing…'; }
+  else   { s.classList.remove('syncing'); s.classList.add('connected'); document.getElementById('driveLabel').textContent = '✓ Drive Synced'; }
+}
+
+function handleExpiredToken(){
+  gAccessToken = null;
+  localStorage.removeItem('g_access_token');
+  updateDriveUI();
+  toast('Drive session expired — please reconnect','error');
+}
+
+function disconnectDrive(){
+  if(!confirm('Disconnect from Google Drive?')) return;
+  gAccessToken = null; gFileId = null;
+  localStorage.removeItem('g_access_token');
+  localStorage.removeItem('g_file_id');
+  updateDriveUI();
+  closeDriveModal();
+  toast('Disconnected from Drive','');
+}
+
+render();
+</script>
+</body>
+</html>
